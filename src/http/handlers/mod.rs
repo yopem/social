@@ -1,5 +1,6 @@
 pub mod account;
 pub mod analytics;
+pub mod posts;
 pub mod readiness;
 pub mod service_worker;
 pub mod session;

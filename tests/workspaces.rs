@@ -59,6 +59,12 @@ async fn invalid_workspace_input_does_not_write(app: Application) {
 #[laravel::test(app = auth_on)]
 async fn guests_cannot_access_workspaces(app: Application) {
     app.get("/workspaces").await.assert_redirect_to("/auth/login");
+    app.get("/workspaces/missing/posts")
+        .await
+        .assert_redirect_to("/auth/login");
+    app.delete("/workspaces/missing/posts/missing")
+        .await
+        .assert_redirect_to("/auth/login");
     app.post("/workspaces")
         .form([("name", "Studio"), ("timezone", "UTC")])
         .await
