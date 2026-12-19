@@ -1,6 +1,16 @@
 use laravel::testing::prelude::*;
 
 #[laravel::test]
+async fn invalid_preview_links_are_private(app: Application) {
+    app.get("/preview/missing")
+        .await
+        .assert_not_found()
+        .assert_header("referrer-policy", "no-referrer")
+        .assert_header("cache-control", "no-store")
+        .assert_header("x-robots-tag", "noindex, nofollow");
+}
+
+#[laravel::test]
 async fn signed_out_page_is_not_indexed(app: Application) {
     app.get("/signed-out")
         .await

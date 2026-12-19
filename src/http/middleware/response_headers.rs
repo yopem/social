@@ -8,8 +8,9 @@ fn content_security_policy() -> &'static str {
 
 #[middleware]
 pub async fn protect_response(request: Request, next: Next) -> Response {
-    let auth_path = request.path().starts_with("/auth/");
-    let referrer_policy = if auth_path {
+    let preview = request.path().starts_with("/preview/");
+    let private_url = preview || request.path().starts_with("/auth/");
+    let referrer_policy = if private_url {
         "no-referrer"
     } else {
         "strict-origin-when-cross-origin"
@@ -23,7 +24,12 @@ pub async fn protect_response(request: Request, next: Next) -> Response {
             "permissions-policy",
             "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
         );
-    let response = if auth_path {
+    let response = if preview {
+        response.with_header("x-robots-tag", "noindex, nofollow")
+    } else {
+        response
+    };
+    let response = if private_url {
         response.with_header("cache-control", "no-store")
     } else {
         response
