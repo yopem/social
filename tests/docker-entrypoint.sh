@@ -18,8 +18,15 @@ bash "$root/docker-entrypoint.sh" serve --port 8000
 bash "$root/docker-entrypoint.sh" migrate --force
 [[ $(<"$COMMAND_LOG") == $'social serve --port 8000\nsocial migrate --force' ]]
 
-if APP_KEY= bash "$root/docker-entrypoint.sh" serve >"$tmp/output" 2>&1; then
-    printf '%s\n' 'serve must reject a missing APP_KEY' >&2
-    exit 1
-fi
-[[ $(<"$tmp/output") == 'Set APP_KEY before starting Social.' ]]
+for command in queue:work schedule:work; do
+    bash "$root/docker-entrypoint.sh" "$command" > /dev/null
+    [[ $(tail -1 "$COMMAND_LOG") == "social $command" ]]
+done
+
+for command in serve queue:work schedule:work; do
+    if APP_KEY= bash "$root/docker-entrypoint.sh" "$command" >"$tmp/output" 2>&1; then
+        printf '%s must reject a missing APP_KEY\n' "$command" >&2
+        exit 1
+    fi
+    [[ $(<"$tmp/output") == 'Set APP_KEY before starting Social.' ]]
+done

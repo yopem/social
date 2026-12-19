@@ -34,15 +34,20 @@ Use a separate `.env` with `APP_ENV=local`, a new `APP_KEY`, and a unique
 for its own database. Check the project and database before migration.
 
 ```sh
-docker compose build app
+docker compose build app worker scheduler
 docker compose up -d --wait db
 docker compose run --rm --no-deps app migrate
-docker compose up -d --wait app
+docker compose up -d --wait app worker scheduler
 ```
 
 Open `APP_URL`. Only the HTTP port binds to host loopback. Check `/up`
 for liveness and `/ready` for database access. Run `docker compose down` to
 stop the services and keep the database volume.
+
+Run one scheduler per deployment. The worker uses the database queue.
+After a release, rebuild and replace all three services. Keep `APP_KEY`
+unchanged. Check `docker compose logs worker scheduler` for startup errors.
+The scheduler does not publish posts until publishing tasks are available.
 
 ## Production assets
 

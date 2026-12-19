@@ -1,26 +1,32 @@
+x-runtime: &runtime
+  build:
+    context: .
+    target: ${APP_ENV:-local}
+    args:
+      PUBLIC_ANALYTICS_ENABLED: ${PUBLIC_ANALYTICS_ENABLED:-false}
+      PUBLIC_ANALYTICS_PRIVACY_URL: ${PUBLIC_ANALYTICS_PRIVACY_URL:-}
+      PUBLIC_UMAMI_SCRIPT_URL: ${PUBLIC_UMAMI_SCRIPT_URL:-}
+      PUBLIC_GA_MEASUREMENT_ID: ${PUBLIC_GA_MEASUREMENT_ID:-}
+      PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
+  env_file: .env
+  environment:
+    APP_ENV: ${APP_ENV:-local}
+    SERVER_PORT: 8000
+    DATABASE_URL:
+      postgresql://social:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in
+      .env}@db:5432/social
+  depends_on:
+    db:
+      condition: service_healthy
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 30s
+
 services:
   app:
-    build:
-      context: .
-      target: ${APP_ENV:-local}
-      args:
-        PUBLIC_ANALYTICS_ENABLED: ${PUBLIC_ANALYTICS_ENABLED:-false}
-        PUBLIC_ANALYTICS_PRIVACY_URL: ${PUBLIC_ANALYTICS_PRIVACY_URL:-}
-        PUBLIC_UMAMI_SCRIPT_URL: ${PUBLIC_UMAMI_SCRIPT_URL:-}
-        PUBLIC_GA_MEASUREMENT_ID: ${PUBLIC_GA_MEASUREMENT_ID:-}
-        PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
-    env_file: .env
-    environment:
-      APP_ENV: ${APP_ENV:-local}
-      SERVER_PORT: 8000
-      DATABASE_URL:
-        postgresql://social:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in
-        .env}@db:5432/social
+    <<: *runtime
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
-    depends_on:
-      db:
-        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -34,13 +40,18 @@ services:
       interval: 5s
       timeout: 3s
       start_period: 60s
-    init: true
-    restart: unless-stopped
-    stop_grace_period: 30s
     develop:
       watch:
         - action: rebuild
           path: .
+
+  worker:
+    <<: *runtime
+    command: ["queue:work"]
+
+  scheduler:
+    <<: *runtime
+    command: ["schedule:work"]
 
   db:
     image: docker.io/library/postgres:17

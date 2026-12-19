@@ -5,13 +5,13 @@ if [[ ${APP_ENV:-production} == production ]]; then
     export APP_DEBUG=false
 fi
 
-if [[ ${1:-} != serve ]]; then
-    exec social "$@"
-fi
-
-if [[ -z ${APP_KEY:-} ]]; then
+if [[ -z ${APP_KEY:-} && ${1:-} =~ ^(serve|queue:work|schedule:work)$ ]]; then
     printf '%s\n' 'Set APP_KEY before starting Social.' >&2
     exit 1
+fi
+
+if [[ ${1:-} != serve ]]; then
+    exec social "$@"
 fi
 
 node bootstrap/ssr/app.js &
