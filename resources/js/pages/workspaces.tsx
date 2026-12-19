@@ -1,6 +1,6 @@
 import type { ChangeEvent, FormEvent } from "react"
 
-import { Head, useForm } from "@inertiajs/react"
+import { Head, Link, useForm } from "@inertiajs/react"
 import * as stylex from "@stylexjs/stylex"
 import { useId, useRef } from "react"
 
@@ -171,6 +171,15 @@ export function Workspaces({ workspaces }: Props) {
                   >
                     <Heading render={<h3>{workspace.name}</h3>} />
                     <Text tone="muted">Status: {workspace.status}</Text>
+                    {workspace.status === "active" && (
+                      <Link
+                        href={`/workspaces/${encodeURIComponent(workspace.id)}/posts`}
+                        aria-label={`Open posts for ${workspace.name}`}
+                        {...stylex.props(styles.link)}
+                      >
+                        Open posts
+                      </Link>
+                    )}
                     <WorkspaceForm
                       key={`${workspace.name}-${workspace.timezone}`}
                       workspace={workspace}
@@ -196,6 +205,11 @@ const styles = stylex.create({
     listStyle: "none",
     margin: 0,
     padding: 0,
+  },
+  link: {
+    color: tokens["--foreground"],
+    justifySelf: "start",
+    textDecorationLine: "underline",
   },
   workspace: {
     border: `1px solid ${tokens["--border"]}`,
