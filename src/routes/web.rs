@@ -1,7 +1,9 @@
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{account, analytics, posts, service_worker, session, site_index, welcome, workspaces};
+use crate::http::handlers::{
+    account, analytics, post_shares, posts, service_worker, session, site_index, welcome, workspaces,
+};
 use crate::http::middleware::{require_account, workspace_access};
 
 pub fn routes(route: &mut Router) {
@@ -15,6 +17,7 @@ pub fn routes(route: &mut Router) {
     route.get("/robots.txt", site_index::robots);
     route.get("/sitemap.xml", site_index::sitemap);
     route.get("/account", account::show).middleware(require_account);
+    route.get("/preview/{token}", post_shares::show);
     route.get("/workspaces", workspaces::index).middleware(workspace_access);
     route
         .post("/workspaces", workspaces::store)
@@ -33,6 +36,9 @@ pub fn routes(route: &mut Router) {
             route.post("/posts/{post}/trash", posts::trash);
             route.post("/posts/{post}/restore", posts::restore);
             route.delete("/posts/{post}", posts::destroy);
+            route.get("/posts/{post}/shares", post_shares::index);
+            route.post("/posts/{post}/shares", post_shares::store);
+            route.delete("/posts/{post}/shares/{share}", post_shares::destroy);
         });
     route
         .get("/auth/login", session::create)

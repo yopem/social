@@ -309,6 +309,9 @@ export function PostCard({
             >
               <CopyIcon aria-hidden="true" /> Duplicate
             </Button>
+            <Link href={`${url}/shares`} {...stylex.props(styles.back)}>
+              Preview links
+            </Link>
             <Button
               type="button"
               variant="ghost"
