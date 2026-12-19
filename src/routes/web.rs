@@ -1,8 +1,8 @@
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{account, analytics, service_worker, session, site_index, welcome};
-use crate::http::middleware::require_account;
+use crate::http::handlers::{account, analytics, service_worker, session, site_index, welcome, workspaces};
+use crate::http::middleware::{require_account, workspace_access};
 
 pub fn routes(route: &mut Router) {
     route
@@ -15,6 +15,13 @@ pub fn routes(route: &mut Router) {
     route.get("/robots.txt", site_index::robots);
     route.get("/sitemap.xml", site_index::sitemap);
     route.get("/account", account::show).middleware(require_account);
+    route.get("/workspaces", workspaces::index).middleware(workspace_access);
+    route
+        .post("/workspaces", workspaces::store)
+        .middleware(workspace_access);
+    route
+        .patch("/workspaces/{id}", workspaces::update)
+        .middleware(workspace_access);
     route
         .get("/auth/login", session::create)
         .middleware(Throttle::per_minute(12).bucket("oidc-login"));
