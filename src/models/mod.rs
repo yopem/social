@@ -1,3 +1,4 @@
+pub mod post;
 mod user;
 pub mod workspace;
 
