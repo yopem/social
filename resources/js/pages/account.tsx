@@ -28,6 +28,9 @@ export function Account({ account }: Props) {
             </h1>
           }
         />
+        <Link href="/workspaces" {...stylex.props(styles.link)}>
+          Workspaces
+        </Link>
         <Text>Signed in with Accounts.</Text>
         <Text tone="muted">Account ID: {account.subject}</Text>
         <Form action="/auth/logout" method="post" disableWhileProcessing>

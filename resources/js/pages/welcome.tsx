@@ -1,4 +1,4 @@
-import { Head } from "@inertiajs/react"
+import { Head, Link } from "@inertiajs/react"
 import * as stylex from "@stylexjs/stylex"
 
 import { BrandLogo } from "@/components/brand-logo"
@@ -56,6 +56,9 @@ export function Welcome({
               }
             />
             <Text tone="muted">Let&apos;s get started.</Text>
+            <Link href="/workspaces" {...stylex.props(styles.link)}>
+              Workspaces
+            </Link>
             {signInEnabled && (
               <a href="/auth/login" {...stylex.props(styles.link)}>
                 Sign in with Accounts
