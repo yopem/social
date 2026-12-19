@@ -1,10 +1,25 @@
-# Agent Instructions
+# Laravel Rust Agent Instructions
+
+| Profile        | Choice                                                                       |
+| -------------- | ---------------------------------------------------------------------------- |
+| Repository     | One Laravel application; Cargo and pnpm; no monorepo                         |
+| Backend        | Laravel for Rust; Laravel models, migrations, and resource handlers          |
+| Frontend       | Inertia v3, React, TypeScript, Vite Plus, and Yopem UI                       |
+| Navigation     | Laravel URL routes; SSR for public pages, SPA for authenticated pages        |
+| Validation     | Typed Laravel validation; focused tests, lint, format, and typecheck         |
+| Authentication | App-owned `AUTH_MODE`; custom Yopem Accounts SSO, not starter auth           |
+| Deployment     | One Laravel web application with same-origin Inertia assets and internal SSR |
 
 ## Scope and priority
+
+### Instruction scope
 
 - Read the closest project-specific `AGENTS.md` before changing code.
 - If a user asks to update `AGENTS.md` only, edit only `AGENTS.md`. Do not
   change source files, dependencies, lockfiles, or generated files.
+
+### Code discovery
+
 - Before code search, use Code Index MCP (`code-index-mcp`). Select the project
   with `set_project_path` and check `get_settings_info`.
 - Keep its file watcher off. Set `enabled: false` with `configure_file_watcher`,
@@ -17,41 +32,53 @@
   Use `get_file_summary` and `get_symbol_body` for focused symbol context.
 - If required files are absent from the index or the server is unavailable,
   use native search and state the reason.
+
+### Change and document limits
+
 - Inspect existing callers, types, and configuration before editing.
 - Make the smallest complete change. Reuse existing code before adding helpers,
   abstractions, dependencies, or configuration.
 - Preserve unrelated user changes. Never reset, delete, or overwrite them.
-- Only `AGENTS.md`, `README.md`, and `LICENSE.md` may be committed as Markdown
-  files in application repositories. Put detailed plans and working documents
-  in gitignored `docs/`. Keep `README.md` focused on project overview, setup,
-  usage, and license.
+- Only `AGENTS.md`, `README.md`, and `LICENSE.md` may be committed as
+  Markdown files in application repositories. Put detailed plans and working
+  documents in gitignored `docs/`.
+  Keep `README.md` focused on project overview, setup, usage, and license.
 - Preserve the project's license. Do not add or change a license without an
   explicit request.
 
+### License
+
+- For new applications, use the GNU Affero General Public License v3.0 only
+  (`AGPL-3.0-only`). Put the full text in a root `LICENSE` file and set the
+  license in the application Cargo manifest to `AGPL-3.0-only`. If the project
+  already has a frontend package license field, keep it consistent. Do not
+  create `composer.json` for a Rust application.
+
 ## Readability contract
+
+### Names and workflow structure
 
 - Optimize code for the maintainer who reads it, not for the fewest lines.
   Keep correctness, security, and runtime boundaries intact.
 - Use business names for modules, functions, inputs, and results. Avoid broad
   names such as core, manager, processor, or operations when a specific name
   exists.
-- Write business workflows in execution order. Prefer `Effect.gen` for
-  multi-step Effect workflows. Use `pipe` for short transformations. Do not
-  nest callbacks when sequential code is easier to follow.
-- Use ordinary TypeScript for simple synchronous calculations and choices.
-  Use Effect APIs when they improve typed errors, dependency management,
-  concurrency, resource safety, or exhaustive matching. Do not use `Match`
-  for a simple choice unless its exhaustive checks improve the result.
-  Use Effect date and duration APIs for application time logic. Keep native
-  APIs required by the runtime and validation at required boundaries.
+- Write business workflows in execution order. Use ordinary Rust and
+  TypeScript for straightforward calculations and choices. Prefer explicit
+  errors and dependencies. Avoid nested callbacks when sequential code is
+  easier to follow. Use suitable time types and validate boundary values.
 - Use a named input object when several arguments have the same type, or
   when callers cannot tell what each argument means.
-- Keep reusable query and mutation definitions in feature query modules.
-  Keep rendering components free of transport and persistence details.
-  Hooks own focused interactive workflows, not all page responsibilities.
-- Use one canonical schema for each boundary contract. Reuse it when
-  boundaries have the same meaning. Define a separate schema only when
-  accepted data or guarantees differ. Keep validation at required boundaries.
+- Keep page data and writes behind Laravel routes. Keep rendering
+  components free of persistence details. Hooks own focused interactive
+  workflows, not all page responsibilities.
+
+### Contracts and review
+
+- Use typed Laravel inputs and explicit Inertia props as page contracts.
+  Keep TypeScript props aligned with Rust responses. Use OpenAPI for supported
+  JSON APIs when required. TypeScript types do not validate runtime data; keep
+  validation at boundaries.
 - Explain non-obvious state transitions, retry rules, and idempotency
   decisions with short comments. Do not comment obvious syntax.
 - Before completion, trace one changed workflow from its entrypoint to its
@@ -70,247 +97,252 @@
   current project and user request. Do not assume a product domain, login
   method, subject fields, or client identifier.
 - Add optional services and dependencies only when the requested feature needs
-  them. Do not add AI, email, storage, or background jobs in advance.
-- Keep the existing repository layout unless the task requires a change.
+  them. Do not add AI, email, storage, queues, payments, or background jobs in
+  advance.
 
 ## Standard stack
 
-- **Local runtime and package manager:** Node.js LTS, pnpm workspaces, and ESM.
-  Use a Node.js version supported by Vite+, Alchemy, and the UI CLI. Keep pnpm
-  as the selected package manager. Use `vp` for all project commands.
-- **Production runtime:** Cloudflare Workers (`workerd`), not a Node.js server.
-  Enable `nodejs_compat` only when a dependency needs supported Node.js APIs.
-- **Language:** TypeScript with `@yopem/typescript-config`.
-- **Typecheck runner:** `tsrs`. Never use `tsc` to run typechecks.
-- **Application foundation:** Effect v4 or the latest release with a major
-  version of 4 or higher from https://effect.website. Never use Effect v3 or
-  earlier. Use Effect for domain logic, typed errors, services, dependency
-  injection, concurrency, retries, timeouts, resource management, logging,
-  and tracing.
-- **Frontend:** React 19, TanStack Start, TanStack Router, TanStack Query, and
-  TanStack Form (`@tanstack/react-form`). Use TanStack Table and TanStack Virtual
-  only when needed. Keep these frontend tools; Effect does not replace React,
-  framework routing, query state, forms, tables, or list virtualization.
-- **Styling and UI:** StyleX and Yopem UI from https://ui.yopem.com. Use
-  `@yopem-ui/cli` to install source-owned components built on Base UI. Use
-  `@yopem-ui/oxlint-plugin` to check component and StyleX usage.
-- **Development tooling:** Vite+ from https://viteplus.dev for development,
-  builds, Oxlint, Oxfmt, cached tasks, and Git hooks. Use
-  `@yopem/oxlint-config` for shared lint policy.
-- **Backend and client contract:** Effect RPC with Effect Schema. Use Effect
-  HTTP APIs for transport and non-RPC handlers. Do not use Hono or Hono RPC.
-- **Database:** Cloudflare D1 (SQLite) through Drizzle ORM's D1 adapter.
-  Use Drizzle ORM for all database queries, mutations, batches, seeds, and
-  maintenance operations. Use Effect Schema to validate operation inputs,
-  stored rows, and outputs at data-access boundaries. Use Drizzle Kit for
-  migration generation and Drizzle Studio for database inspection.
-- **Authentication, when needed:** OpenAuth from https://openauth.js.org with
-  the existing external issuer at `https://auth.yopem.com`. Use its client behind
-  Effect services. Preserve the application's session contract; do not deploy
-  another issuer or embed an auth server in the application Worker.
-- **Cache:** Cloudflare caching APIs for HTTP responses. Use Workers KV for
-  read-heavy data that permits eventual consistency. Use Durable Objects when
-  shared state needs strong coordination.
-- **Storage and media:** Cloudflare R2 bindings for objects; Cloudflare Images
-  for supported image transformations. Do not install a native image runtime.
-- **Background work:** Cloudflare Queues and Cron Triggers. Add Cloudflare
-  Workflows only when durable multi-step execution is required.
-- **AI, when requested:** use Effect AI for model calls, streaming, structured
-  output, and tools. Prefer Workers AI as the inference service. Use a compatible
-  Effect AI provider or a small provider adapter for the Workers AI binding.
-  Add Vectorize or AI Search only for a stated retrieval need. Do not use
-  TanStack AI, Vercel AI SDK, or another AI application library.
-- **Email:** Cloudflare Email Service when available for the target account.
-  Verify account access and delivery requirements before adding email.
-- **Validation and configuration:** Effect Schema, Effect Config, and typed
-  Cloudflare bindings exposed through `packages/env`.
-- **Infrastructure as code:** Alchemy from https://alchemy.run. Define the
-  complete deployment in TypeScript, not hand-written Worker configuration.
+### Runtime and application layers
 
-Use Node.js and Vite+ (`vp`) for local tools, scripts, and package management.
-Keep pnpm as the package manager used by Vite+. Preserve the required
-TanStack Start, StyleX, and Cloudflare build plugins. Node.js is not the deployed HTTP server. Do not use
-Bun or Bun-specific APIs. Select a Node.js-compatible `@yopem-ui/cli` release.
+- Use compatible versions of Rust, `laravel-rust`, React, Inertia v3, and
+  Vite Plus. Use Laravel for routing, request validation, database access,
+  sessions, queues, and response assembly. Read the docs bundled with the installed
+  crate; do not infer APIs from Laravel PHP or other Rust frameworks.
+- Use Vite Plus with pnpm. Pin Node.js and pnpm, set `packageManager` to
+  `pnpm@<version>` in the root `package.json`, and commit one `pnpm-lock.yaml`.
+  Keep ESM and use the Node.js version supported by the pinned Laravel/Vite
+  Plus setup. Keep the scaffold's documented SSR entry point and runtime.
+- Use Inertia React for navigation, page props, and forms. Use Vite Plus for
+  builds and frontend checks. Use StyleX and source-owned Yopem UI components
+  built on Base UI. Follow semantic tokens and SSR-safe theme rules.
+- Ship a PWA with a web manifest, service worker, install icons, and offline
+  fallback. Use `vite-plugin-pwa` with the pinned Vite Plus build.
+- Keep Inertia on Laravel web routes. Add ordinary JSON HTTP endpoints only
+  for clients or integrations that need them, not as a second path for pages.
 
-Pin compatible Effect, Drizzle ORM, Drizzle Kit, and Alchemy versions. Read
-documentation for the pinned versions before selecting APIs. Use the Node.js
-platform adapter only in local scripts; keep it out of Worker and browser
-bundles.
+### Data and integrations
 
-## Effect version policy
+- Use Laravel models and migrations with PostgreSQL for new shared deployments.
+  Preserve the configured database in existing apps. Use Redis only when a
+  requested feature needs it and the installed driver supports it.
+- Use shared Yopem Accounts with TinyAuth OIDC. Do not deploy a separate issuer.
+- Use Cloudflare R2 through its S3-compatible API for uploads and Cloudflare
+  Email Sending through SMTP for mail, only when needed.
+- Use Laravel's supported durable queues, workflows, and scheduler when needed.
+  Use the Rust `image` crate for requested image processing.
+- Keep AI and payments server-only. Verify provider SDKs or HTTP contracts
+  before use. Use hosted checkout and never collect card data.
+- Use one client analytics module for Google Analytics 4 and Umami.
 
-- Before setup or an upgrade, check the official Effect release information
-  and package registry. Select the latest release with a major version of 4
-  or higher. If v4 is available only as a prerelease, use the latest v4
-  prerelease. Do not assume the registry's `latest` tag points to v4 or higher.
-- Pin the selected version. Keep all Effect packages and integrations compatible
-  with that release. Do not mix Effect major versions or imports from different
-  releases.
-- Never install, recommend, or write code for Effect v3 or earlier. This rule
-  applies to dependencies, imports, APIs, examples, and generated code.
-- Read official documentation and migration guidance for the selected release
-  before writing code. Do not copy v3 APIs or package paths from old tutorials,
-  search results, or model memory. Verify each API and import against that
-  release.
-- If an existing project uses Effect v3 or earlier, report the conflict and
-  obtain approval for migration before writing Effect code. Do not extend the
-  old implementation or silently downgrade to satisfy an integration.
-- If a required integration does not support v4 or higher, report the blocker.
-  Do not use v3 or earlier as a fallback.
+### Validation and build tools
+
+- Validate request bodies and query parameters with Laravel typed inputs.
+  Validate configuration and external data at their Rust boundaries.
+- Use Cargo, rustfmt, and Clippy for Rust and Vite Plus with the shared Yopem
+  lint and format presets for TypeScript. Use the application typecheck script.
+
+### Runtime and tool compatibility
+
+- Confirm versions, command options, integration APIs, and feature flags
+  before setup or upgrades. Keep Rust dependencies and secret configuration
+  out of browser bundles. Do not change global tool installations without
+  approval. Report unsupported integrations instead of adding fallback tools.
+
+## Rust version policy
+
+- Follow the [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html)
+  for Rust code and API design. Apply platform-specific rules only when their
+  stated scope matches the project. Resolve conflicts with existing project
+  requirements and report them; do not silently weaken safety or checks.
+- Pin a tested Rust toolchain with `rust-toolchain.toml` and commit `Cargo.lock`
+  for applications. Keep `laravel-rust` and integration dependencies
+  compatible with that toolchain and each other.
+- Read documentation for pinned releases before selecting APIs. Verify security
+  updates and integration support before upgrades. Report unsupported required
+  integrations instead of inventing APIs or silently changing the stack.
+
+## Tooling and configuration
+
+- Use caret ranges (for example, `^1.2.3`) for registry dependencies in
+  `package.json`. Do not pin them to exact versions.
+  Commit lockfiles to record exact resolved versions for reproducible builds.
+- Use caret ranges for crate dependencies in `Cargo.toml` too.
+
+### Configuration ownership
+
+- Put frontend `package.json`, `tsconfig.json`, `vite.config.ts`, and `ui.json`
+  in the repository root. Use `vite.config.ts` for Laravel, Inertia and StyleX
+  build settings and `@yopem/oxlint-config` and `@yopem/oxfmt-config`.
+  Do not create separate Oxlint or Oxfmt configuration files.
+- Cargo manifests own Rust dependencies. `rust-toolchain.toml` owns the toolchain.
+- Read actual scripts before running them. Do not assume a scaffold command
+  exists or call a root task recursively from a leaf.
+
+### Shared presets and rule support
+
+- Use compatible shared configs, `@yopem-ui/oxlint-plugin`, React Doctor rules,
+  and React Compiler tooling. Verify type-aware lint, plugin registration,
+  and overrides with accepted and rejected examples. Report missing support.
+- Prohibit `useEffect`, `useCallback`, and `useMemo`. Check that the configured
+  rules enforce imports and calls; memoization warnings alone do not.
+
+### Format and TypeScript policy
+
+- Keep one format policy: no semicolons, double quotes, 80-column lines,
+  trailing commas, and import ordering through the shared format preset.
+- Use compatible `@yopem/typescript-config/base` or `/react` presets. Keep
+  strict types and browser/server import boundaries. Add runtime globals only
+  to code that runs on that runtime. A typecheck does not emit declarations.
+
+### Lint suppression: last resort only
+
+- Read the exact diagnostic and fix its cause. If no correct code change can
+  satisfy a rule, document why. Limit the exception to the exact rule and
+  affected line with a supported Oxlint directive. Never use file-wide,
+  block-wide, or rule-free disables. Rerun lint and the affected checks.
+
+### Package manager migration
+
+- If the app or starter still uses npm, migrate it to Vite Plus with pnpm.
+  Do not keep npm as a fallback. If it does not use Vite Plus yet, review
+  `vp help migrate` and run `vp migrate` from the project root. Preserve
+  Laravel, Inertia, and StyleX integration settings.
+- Pin pnpm in `packageManager` before you import the existing lockfile.
+  Do not declare workspace packages for the standalone app. Run
+  `pnpm import` if a legacy lockfile exists and no pnpm lockfile exists.
+  Keep the old lockfile until the import succeeds, then remove it. Use
+  `vp install` to complete dependency setup. Keep only `pnpm-lock.yaml`.
+- Replace npm and npx invocations in scripts, CI, Dockerfiles, and docs.
+  Use `vp run` for project scripts, `vp install` for installation, and
+  `pnpm exec` for tools installed in the project. Move package manager
+  overrides to the supported pnpm config and verify the Vite Plus Vite alias.
+  Rerun a frozen install, lint, format, typecheck, and the relevant app build.
+
+### Command patterns
+
+Read the owning scripts before running these commands. Run frontend commands
+from the repository root.
+
+| Task                           | Command                                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Install frontend dependencies  | `vp install` locally; `vp install --frozen-lockfile` in CI                                               |
+| Check frontend lint and format | `vp run check`; use `vp run check:fix` only to apply intended fixes                                      |
+| Typecheck frontend             | `vp run types:check`                                                                                     |
+| Build client assets only       | `vp run build`                                                                                           |
+| Build client and SSR assets    | `vp run build:ssr`                                                                                       |
+| Check Rust formatting          | `cargo fmt -- --check`                                                                                   |
+| Lint Rust                      | `cargo clippy --all-targets --locked`                                                                    |
+| Run focused Rust tests         | `cargo test <filter>`                                                                                    |
+| Run Laravel commands           | `laravel <command>` (for example `route:list`, `list`, or `migrate`); fallback: `cargo run -- <command>` |
+
+Run lint, format, typecheck, and affected tests as described in Validation
+workflow. After dependency changes, install from the updated lockfile.
+Confirm the target before migrations, seeds, or deployment.
 
 ## Repository layout
 
-For a new monorepo, use this layout when needed. For an existing project, map
-all paths below to its current modules. File names show responsibilities, not
-required empty files. Do not create unused packages or optional folders:
+Use Laravel's application layout in the repository root. Keep the existing layout
+unless the task requires migration. Match the installed version's skeleton.
+
+### Laravel starter layout
+
+This tree follows the official Laravel for Rust `0.x` starter, with this
+project’s kebab-case names under `resources/js/`. Check the skeleton and
+skills for the installed version before you add a path. Keep the Laravel
+app at the repository root.
 
 ```text
 .
-├── AGENTS.md                      project-specific agent rules
-├── README.md                      overview, setup, usage, and license
-├── LICENSE.md                     existing project license
-├── .gitignore                     secrets, output, and local state
-├── package.json                   root scripts and tooling dependencies
-├── pnpm-workspace.yaml            workspace packages and pnpm settings
-├── pnpm-lock.yaml                 shared dependency lockfile
-├── tsconfig.json                  shared TypeScript config and paths
-├── vite.config.ts                 lint, fmt, run, and staged settings
-├── alchemy.run.ts                 resources and single Worker deployment
-├── apps/
-│   ├── web/                       frontend and deployed Worker assembly
-│   │   ├── package.json           frontend dependencies and scripts
-│   │   ├── tsconfig.json          shared React preset and local paths
-│   │   ├── vite.config.ts         framework, StyleX, and runtime plugins
-│   │   ├── public/                static assets served by the same Worker
-│   │   └── src/
-│   │       ├── worker.ts          RPC, SSR, auth, queue, and Cron assembly
-│   │       ├── router.tsx         TanStack Router and query context
-│   │       ├── routeTree.gen.ts   generated route tree; ignored
-│   │       ├── routes/            route files and page UI composition
-│   │       │   ├── __root.tsx     document shell and shared providers
-│   │       │   └── index.tsx      application's main route
-│   │       ├── features/
-│   │       │   └── <domain>/      one folder per business domain
-│   │       │       ├── components/ domain UI and forms
-│   │       │       ├── hooks/     domain behavior and form hooks
-│   │       │       ├── queries.ts RPC-backed query and mutation options
-│   │       │       └── schema.ts  UI-only Effect schemas when needed
-│   │       ├── components/       shared application components
-│   │       ├── lib/              query client and browser RPC setup
-│   │       └── styles/           application styles and root CSS
-│   └── server/                    source-only backend; no deployment
-│       ├── package.json           server dependencies and source exports
-│       ├── tsconfig.json          shared base preset and runtime types
-│       └── src/
-│           ├── index.ts           handler and service Layer assembly
-│           ├── features/
-│           │   └── <domain>/      one folder per business domain
-│           │       ├── rpc.ts     domain RPC handler implementations
-│           │       ├── service.ts business operations when needed
-│           │       ├── errors.ts  server-only domain errors when needed
-│           │       ├── http.ts    domain HTTP handlers when needed
-│           │       └── jobs.ts    domain queue and scheduled work if needed
-│           ├── platform/          shared server infrastructure
-│           │   ├── auth.ts        request identity and auth HTTP handlers
-│           │   ├── storage.ts     optional shared R2 and media adapter
-│           │   └── ai.ts          optional Effect AI provider adapter
-│           └── scripts/           optional local maintenance scripts
-├── packages/
-│   ├── db/
-│   │   ├── package.json           Drizzle dependencies, migration/Studio tasks
-│   │   ├── tsconfig.json          shared base preset
-│   │   ├── drizzle.config.ts      Drizzle Kit and Studio configuration
-│   │   └── src/
-│   │       ├── schema/            Drizzle tables and Effect Schema contracts
-│   │       │   └── <domain>.ts    tables, indexes, constraints, and validation
-│   │       ├── services/          all runtime database access
-│   │       │   ├── client.ts      Drizzle D1 client and Effect Layer
-│   │       │   └── <domain>.ts    queries, mutations, and atomic batches
-│   │       └── migrations/        reviewed Drizzle Kit migration output
-│   │           ├── <migration>.sql versioned schema or data migration
-│   │           └── meta/          generated metadata when emitted by Kit
-│   ├── auth/                      OpenAuth client and session support
-│   │   ├── package.json           server-only client and subject exports
-│   │   ├── tsconfig.json
-│   │   └── src/
-│   │       ├── client.ts          configured OpenAuth client
-│   │       ├── subjects.ts        Effect schemas matching issuer subjects
-│   │       └── services/          verification, token, and session services
-│   ├── rpc/
-│   │   ├── package.json           browser-safe contract and client exports
-│   │   ├── tsconfig.json          shared base preset
-│   │   └── src/
-│   │       ├── contracts/         domain Rpc and RpcGroup definitions
-│   │       ├── middleware.ts      shared RPC middleware contracts
-│   │       └── client.ts          typed client and transport setup
-│   ├── ui/
-│   │   ├── package.json           UI dependencies and source exports
-│   │   ├── tsconfig.json          shared React preset
-│   │   ├── ui.json                Yopem UI CLI file record
-│   │   └── src/
-│   │       ├── components/        CLI-installed and shared UI components
-│   │       ├── lib/               required UI helpers
-│   │       └── styles/
-│   │           └── tokens.stylex.ts shared semantic design tokens
-│   ├── utils/                     optional shared domain helpers
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   └── src/                   concrete ID, date, and helper modules
-│   ├── env/
-│   │   ├── package.json           separate server and public exports
-│   │   ├── tsconfig.json          shared base preset and binding types
-│   │   └── src/
-│   │       ├── server.ts          typed Worker bindings and Effect config
-│   │       └── client.ts          approved public configuration only
-│   └── cache/                     optional HTTP cache and KV services
-│       ├── package.json
-│       ├── tsconfig.json
-│       └── src/                   cache policies, services, and Layers
-└── docs/                          local plans and working notes; ignored
+├── .agents/skills/                      Laravel framework skills
+├── .env.example                         environment defaults
+├── AGENTS.md
+├── README.md
+├── LICENSE.md                           starter license file
+├── Cargo.toml
+├── build.rs                             migration change tracking
+├── rustfmt.toml
+├── package.json                         frontend dependencies and commands
+├── pnpm-lock.yaml
+├── tsconfig.json                        TypeScript config, not application code
+├── vite.config.ts                       Vite Plus config, not application code
+├── src/
+│   ├── main.rs                          executable entry point
+│   ├── lib.rs                           application modules and seeders
+│   ├── app.rs                           routing, middleware, and bindings
+│   ├── config/                          typed configuration
+│   ├── routes/                          web.rs, api.rs, channels.rs
+│   ├── http/
+│   │   ├── handlers/                    handlers grouped by resource
+│   │   └── middleware/
+│   │       └── handle_inertia_requests.rs
+│   ├── models/                          models, policies, and factories
+│   ├── console/mod.rs                   commands and schedule
+│   ├── events/
+│   ├── listeners/
+│   └── testing.rs                       test application setup
+├── database/
+│   ├── migrations/                      forward-only Rust migrations
+│   ├── schema/                          schema dumps when used
+│   └── seeders/mod.rs
+├── resources/
+│   ├── css/app.css                       stylesheet entry point
+│   ├── js/
+│   │   ├── app.tsx                       Inertia entry point
+│   │   ├── pages/
+│   │   │   ├── welcome.tsx
+│   │   │   └── error.tsx
+│   │   └── welcome/artwork.tsx           starter page artwork
+│   └── views/app.html                   Inertia root HTML view
+├── public/                              static files, not JS/TS source
+├── storage/                             local app data and logs
+└── tests/                               Laravel Rust feature tests
 ```
 
-Use a feature-first modular monolith. Keep one application with clear domain
-boundaries. Do not create separate deployments or workspace packages per feature.
-The table below defines ownership; the tree shows starting paths.
+### Add paths only when needed
 
-| Location                               | Responsibility                                     |
-| -------------------------------------- | -------------------------------------------------- |
-| `apps/web/src/routes/`                 | URL handling and page composition                  |
-| `apps/web/src/features/<domain>/`      | Domain UI, hooks, and query options                |
-| `apps/web/src/components/`             | Shared application UI                              |
-| `apps/server/src/features/<domain>/`   | Domain handlers and business rules                 |
-| `apps/server/src/platform/`            | Shared request and runtime adapters                |
-| `packages/db/src/schema/<domain>.ts`   | Related tables and persistence validation          |
-| `packages/db/src/services/<domain>.ts` | Queries, writes, and atomic batches                |
-| `packages/rpc/`                        | Browser-safe RPC contracts and client              |
-| `packages/auth/`                       | OpenAuth client and session operations when needed |
-| `packages/ui/`                         | Shared UI primitives and theme                     |
-| `packages/env/`                        | Typed server and public configuration              |
+- Keep all Laravel application JavaScript and TypeScript source in
+  `resources/js/`, including browser setup, components, and any custom SSR
+  entry point. Use `pages/` for Inertia pages, `layouts/` for layouts,
+  `components/` for reusable UI, `components/ui/` for copied Yopem UI,
+  `types/` for shared types, and `lib/` for browser-safe setup. Keep styles
+  in `resources/css/` and HTML templates in `resources/views/`.
+- Keep `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, and
+  `vite.config.ts` at the root as in the starter. Do not put application
+  source in root tool files, `public/`, or generated `bootstrap/ssr/`.
+- Use `src/actions/` for domain workflows, `src/jobs/` and `src/workflows/`
+  for background work, `src/services/` for integrations, and `src/support/`
+  for shared Rust types. Put mail in `src/mail/`, notifications in
+  `src/notifications.rs` or `src/notifications/`, and flags in
+  `src/features.rs`. Put one-off validation rules with the handler and
+  reusable rules in `src/rules.rs` or `src/rules/`.
+- Add project tool and deploy files at the root only when needed, for
+  example `rust-toolchain.toml`, `ui.json`, `lefthook.yml`, `Dockerfile`,
+  and `docker-compose.yml`. Keep working notes in ignored `docs/`.
 
-- Put domain code in `apps/web/src/features/<domain>/` and
-  `apps/server/src/features/<domain>/`.
-- Name folders after business domains. Use database names when they match the
-  domain. Group related tables under one domain; do not create a module for
-  each table. For example, documents, versions, and shares belong to `documents`.
-- Use the same domain name across web, server, RPC contracts, and database
-  modules when they have the same owner. Do not require each domain to have
-  code in every package.
-- Keep domain UI, hooks, and queries together. Keep page UI and composition in
-  route files. Put shared application UI in `apps/web/src/components/` and UI
-  primitives in `packages/ui`.
-- Keep schemas in their owning package. Public RPC schemas belong in
-  `packages/rpc/src/contracts/<domain>.ts`; persistence schemas belong in
-  `packages/db/src/schema/<domain>.ts`. Do not copy them into web modules.
-- Start with flat domain files. Create only files needed by the task. Do not
-  add empty layers or forwarding-only services. Use the growth rules below.
-- Configure the framework and Alchemy to use the custom Worker entrypoint.
-  Preserve existing entrypoint names when they differ from `worker.ts`.
-- Keep CLI-generated UI paths consistent with `ui.json` and the build aliases.
-  Initialize the workspace that owns the components; do not duplicate them.
-- Workspace Vite configs do not own separate lint or format policies. Keep
-  those settings in the root `vite.config.ts`.
-- `apps/server` is a source package. It has no separate deployed server,
-  Worker, public port, or service binding to the frontend.
+### Ownership and configuration
+
+- Keep routes, models, migrations, Inertia pages, builds, and public assets
+  together in the repository root. Do not split them into an API app and a frontend app.
+- Do not add `apps/`, `packages/`, or a second workspace to this profile.
+
+### Domain modules
+
+- Use Laravel's layer folders and business names within each layer. Keep each
+  model's policy, factory, and model-specific enums in its model file.
+- Use the Laravel Inertia folders under `resources/js/`: `pages/` for page
+  composition, `components/` for reusable UI, `components/ui/` for copied
+  primitives, and `layouts/` and `types/` for shared layouts and types. Keep
+  page-only code with the page. Group related pages by resource inside
+  `pages/`. Do not add a separate `features/` tree.
+
+### Processes and origins
+
+- Serve Laravel web pages, asset URLs, auth callbacks, webhooks, and public
+  JSON APIs from one public origin. Keep the Inertia SSR listener internal.
+  Do not expose it as a second web app.
+- Preserve configured ports. Document the published HTTP port in `.env.example`
+  and set it with `APP_PORT`. Use the supported Vite Plus development setup;
+  do not add broad CORS access to work around development routing.
 
 ## Growth rules
 
@@ -324,592 +356,708 @@ create a file for each CRUD operation or helper. Keep domain ownership and
 import boundaries unchanged.
 
 ```text
-Small:
-apps/server/src/features/documents/service.ts
-packages/db/src/schema/documents.ts
-packages/db/src/services/documents.ts
-
-Larger, only when needed:
-apps/server/src/features/documents/services/create-document.ts
-apps/server/src/features/documents/services/share-document.ts
-packages/db/src/schema/documents/documents.ts
-packages/db/src/schema/documents/versions.ts
-packages/db/src/schema/documents/shares.ts
-packages/db/src/services/documents/versions.ts
-packages/db/src/services/documents/sharing.ts
+Small:  src/http/handlers/documents.rs and src/models/document.rs
+Larger: extract related document workflows into src/actions/ by responsibility
+only when their dependencies or rules need independent ownership.
 ```
 
 - Keep reads and writes for the same business responsibility together. Do not
   split modules only by database action.
-- Split frontend components, hooks, and query modules by responsibility in the
-  same way. Separate page rendering from reusable query definitions and
-  distinct interactive workflows. Do not move a large component into an
-  equally broad hook. Do not create a folder for each operation in advance.
-- Follow feature domains for service and repository boundaries. Each workflow
-  depends only on the domain services or repositories it uses. Use focused
-  Effect services for these dependencies. Do not collect domain APIs under
+- Keep page data loading in Laravel handlers. Extract reusable UI and
+  layouts into their Laravel Inertia folders. Do not move a large component
+  into an equally broad hook or create a folder for each operation.
+- Follow domain boundaries for Laravel actions and services. Each workflow
+  depends only on the models and services it uses. Do not collect domain APIs under
   `CoreDb`, `AppService`, or another application-wide service, even as named
   groups. Share database connections and runtime setup, not business APIs.
   Do not add forwarding-only services.
 - When splitting a file, update callers, package exports, and schema
-  discovery in Drizzle configuration. Use concrete module paths. Do not keep
-  a re-export-only barrel at the old path.
+  registration in the owning Laravel application. Use concrete module
+  paths. Do not keep a re-export-only barrel at the old path.
 - Extract a shared package only for clear ownership, runtime isolation, or
   actual reuse. Do not create packages to match every domain folder.
-- Add auth, cache, storage, AI, and job modules only when required. Existing
-  packages stay in place; do not remove them as part of an unrelated task.
+- Add auth, cache, queue, storage, AI, and job modules only when required.
+  Existing packages stay in place; do not remove them as part of an unrelated
+  task.
 
 ## Architecture boundaries
 
-Request flow; the Worker routes RPC requests before frontend rendering:
-
 ```text
-Simple CRUD:       browser → RPC handler → database service → D1
-Business workflow: browser → RPC handler → feature service → database/adapters
+Simple CRUD:       Laravel route → handler → model → database
+Business workflow: Laravel route → handler → domain action → models/services
+Page response:     Laravel handler → Inertia props → React page
 ```
 
-Import direction is separate from request flow:
+### Browser and data boundaries
 
-```text
-Browser          → browser-safe RPC contracts/client
-Worker assembly  → backend handlers and Layers
-Server feature   → database services and infrastructure adapters
-Database service → schema modules and database client
-```
+- Keep server implementation and credentials out of browser code. Send only
+  the props the page needs through explicit Rust responses. Keep SSR state
+  request-local. External clients use documented JSON endpoints when needed.
+- Validate inputs and mutation values at the Laravel boundary. Enforce domain
+  invariants before writes and map internal failures to safe responses.
+  Validate external data and conversions; database types do not prove validity.
 
-Shared contracts never import server implementations.
+### Handlers and domain workflows
 
-- Browser code calls the typed Effect RPC client. Browser code never imports
-  SQL clients, D1 bindings, database services, or server implementation modules.
-- The web Worker's server-only entrypoint imports the backend handlers to build
-  one application. Keep this import out of client bundles.
-- All database access lives in `packages/db/src/services/`.
-- Group related Drizzle tables, including join tables, in
-  `packages/db/src/schema/<domain>.ts`. Keep their indexes, constraints, and
-  stored-row schemas and table-derived validation in the same module.
-  For example, `documents.ts` owns documents, document versions, and shares.
-  Start with one file per domain, not per table. Split within the domain as
-  described in Growth rules. Do not separate tables from their validation.
-- Keep data access domain-based in `packages/db/src/services/<domain>.ts`.
-  Services may use several domain schema modules for joins and atomic batches.
-  Keep operation-specific input and result schemas with the owning database
-  service, for both single-domain and cross-domain operations. Keep public
-  request and response schemas in the owning RPC contract. Reuse compatible
-  schemas without exposing database runtime code to the browser. Keep generated
-  SQL migrations and metadata in `src/migrations/`.
-- Define domain schemas with Effect Schema and infer domain types from them.
-  Use Drizzle's inferred types for database operations. Validate operation
-  inputs before execution and decode selected or returned rows with Effect
-  Schema before they leave the data-access service. Validate mutation values
-  even when the operation returns no rows. Model database failures as typed
-  Effect errors. Do not use `drizzle-zod` or a second validation library.
-- Reuse the project's ID helper when present. Otherwise, use a platform API
-  that meets the required ID format; do not add a helper package in advance.
-- Keep handlers thin. A handler may call a database service directly only
-  when it needs request validation, identity and permission checks, and one
-  persistence operation. Enforce permissions before protected operations.
-  One persistence operation means one database service call; that call may
-  use an atomic database batch, not just one SQL statement.
-- If an operation adds business decisions, multiple steps, or logic shared
-  by another entrypoint, move that logic into a feature service. Do not add
-  a service that only forwards arguments. Use Effect for business logic.
-- Keep reusable domain permissions in the owning feature. Call the same checks
-  from RPC, HTTP, jobs, and scripts when they perform protected operations.
-- Keep SQL and atomic database batches in database services. Keep business
-  workflows in feature services, not database services.
-- Cross-domain calls use the owning domain's service module, not its RPC,
-  HTTP, or job handlers. Keep domain dependencies directional and acyclic.
-- Put multi-domain workflows in the domain that owns the operation. If none
-  does, use a named workflow module that calls owning feature services. Keep
-  it separate from entrypoint assembly and do not create a catch-all layer.
-- Packages own reusable integrations. App platform modules adapt those
-  integrations to requests and runtime bindings; do not implement them twice.
-  For example, `packages/auth` owns verification and session operations;
-  `platform/auth.ts` owns request identity and auth HTTP handlers.
-- Features may import platform adapters; adapters must not import feature
-  implementations. Keep domain-specific storage, AI, and job logic in its
-  owning feature. Entry points register handlers and bind resources only.
-- Keep code local until another domain needs it. Do not add root-level
-  `helpers/`, `utils/`, `common/`, or root `services/` catch-all folders.
-  Reuse an existing owning package before adding a shared package.
-- Define services with Effect's context APIs and provide implementations with
-  Layers. Bind Cloudflare resources at the Worker boundary.
-- Put shared RPC contracts in `packages/rpc`. Contracts must not import server
-  handlers, secret configuration, or Cloudflare resource instances.
-- Configure project-specific import restrictions and package overrides in
-  the Vite+ `lint` block. Reject browser imports of server or database runtime
-  modules, Drizzle runtime imports outside `packages/db`, platform adapter
-  imports of features, and cross-feature imports of RPC, HTTP, or job handlers.
-  Cover package subpaths, aliases, and relative imports. Keep Worker assembly
-  imports allowed only in server-only entrypoints. Shared lint rules come
-  from `@yopem/oxlint-config`.
-- Keep D1 data-access imports in the database package. Keep Drizzle Kit and
-  Studio in local tooling, not Worker or browser bundles.
-- Verify import restrictions when adding or changing boundaries. Check both
-  allowed and rejected imports through the configured linter. If a boundary
-  cannot be enforced by existing tooling, report that gap; do not claim it
-  is enforced.
-- Do not create barrel files that only re-export modules. Import concrete
-  modules through package subpaths.
-- An `index.ts` is allowed when it contains real assembly or initialization
-  logic, such as handler composition, service Layers, or environment parsing.
+- Use resource actions `index`, `show`, `create`, `store`, `edit`, `update`,
+  and `destroy`. Use a focused sub-resource handler for other operations.
+- Keep handlers thin: read typed input, check policies, call a model for a
+  simple operation or call a focused `src/actions/` workflow, then return a
+  page, redirect, or JSON. Do not add forwarding-only repositories or services.
+- Use transactions for atomic work. Reuse domain rules from jobs, scripts,
+  and HTTP handlers. Cross-domain calls use the owning action or service,
+  not its handlers. Keep dependencies directional and acyclic.
 
-## Effect application patterns
+### Integration ownership
 
-- Keep Effect success, error, and dependency types precise. Let inference work
-  unless a public contract needs annotations. Use `Effect.gen` or normal Effect
-  composition.
-- Model expected failures with Schema-backed tagged errors. Do not replace
-  typed failures with defects, empty results, or unchecked exceptions.
-- Wrap external Promise APIs at service boundaries with `Effect.tryPromise`.
-  Map errors to domain errors and pass cancellation signals when supported.
-- Keep Promise execution at HTTP, RPC-client, queue, scheduled, and script
-  boundaries. Do not call `Effect.runPromise` inside domain services.
-- Use Effect Scope and Layers for resource lifetime. Release resources when
-  their owning execution ends; do not keep request resources in global state.
-- Use Effect Schedule for bounded retries and backoff. Retry only failures that
-  can succeed later. Make retried writes and jobs idempotent.
-- Use Effect concurrency controls for parallel work. Set limits that respect
-  Workers, D1, and upstream service limits.
-- Use Effect Stream for streamed application data. Check Worker transport and
-  execution limits before exposing long-lived streams.
-- Use Effect's logging and tracing APIs with Workers Logs and Traces. Redact
-  credentials, tokens, and private user data.
-- Use Effect data and schema APIs when they improve the contract or workflow,
-  not merely because they are available. Follow the Readability contract for
-  simple synchronous code and application time logic.
-  Keep native Web APIs where they are required by Cloudflare or the framework.
-- Do not add duplicate validation, retry, dependency-injection, logging, or
-  asynchronous utility libraries when Effect provides the required behavior.
-- Effect fibers, caches, and queues are execution-local tools. They do not
-  replace durable Cloudflare Queues, Workflows, storage, or coordinated state.
+- Keep configured clients and adapters in Laravel `src/services/` as needed.
+  Keep storage keys, job workflows, and business decisions with their domain.
+  Adapters must not import their callers. Register resources in `src/app.rs`.
 
-## Effect RPC and HTTP
+### Import enforcement
 
-- Define RPC requests with `Rpc` and compose domain contracts with `RpcGroup`.
-- Use Effect Schema for payloads, success values, and expected errors.
-- Implement contracts with `RpcServer` and call them through `RpcClient`.
-  Use APIs and imports from the pinned Effect release.
-- Mount the HTTP RPC transport under `/rpc` in the single Worker entrypoint.
-  RPC names identify operations; do not create a separate REST route per RPC.
-- Use the same serialization layer and compatible protocol versions on both
-  client and server. Do not hand-write RPC envelopes or duplicate route types.
-- Apply authentication and domain authorization through RPC middleware and
-  Effect services. Check permissions for each operation on the server.
-- Handle health checks and other non-RPC endpoints with Effect HTTP APIs or
-  native Web handlers at the application boundary. Add `/auth/*` only when the
-  project's authentication flow needs it.
-- Adapt Effect HTTP handling to Web `Request` and `Response` for Workers. Do not
-  start a Node.js listener or import a Node.js HTTP server adapter.
-- Route `/rpc` and `/auth/*` before frontend SSR or SPA fallback. Keep failures
-  and unknown API requests from returning frontend HTML.
-- Use same-origin requests and cookies. Do not add cross-origin API hosting or
-  CORS rules unless an explicit external client requires them.
-- Effect RPC is not an OpenAPI REST contract. Add an Effect HTTP API contract
-  and REST documentation only when an external REST/OpenAPI requirement exists.
+- Enforce browser/server and cross-handler import boundaries with supported
+  Vite Plus rules and Rust modules or crates. Cover aliases and relative paths.
+  Verify accepted and rejected imports before claiming coverage. Use concrete
+  paths, not re-export-only barrels.
 
-Use the ownership table and growth rules above for file placement.
+## Rust application patterns
 
-- Keep server-only errors in the owning feature. Put errors exposed by RPC
-  in its browser-safe contract module instead.
-- The Worker entrypoint dispatches queue and scheduled events to domain jobs.
-  Backend `index.ts` assembles handlers and Layers; it does not start a listener.
-- Keep seed and maintenance entrypoints in `scripts/`. Call owning services
-  instead of copying business logic or SQL.
+### Types and execution boundaries
+
+- Use precise Rust types and `Result` for expected errors. Map external errors
+  at integration boundaries without exposing internal details to clients.
+  Use async APIs for I/O and keep blocking work off async executor threads.
+- Use Laravel container bindings and request-scoped identity. Do not
+  create a runtime or connection pool per request.
+
+### Resources and concurrency
+
+- Use Tokio task ownership and structured shutdown. Bound concurrency against
+  database, Redis, storage, and upstream limits. Use bounded retries and
+  backoff only for transient failures; make retried writes idempotent.
+- For streams, verify backpressure, cancellation, disconnects, and limits.
+  Process-local tasks and caches do not replace durable jobs or shared storage.
+
+### Observability and library scope
+
+- Use `tracing` with configured structured sinks and redact private data.
+  Create or accept a request ID at every public boundary, return it in a
+  response header, and propagate it through jobs and outbound requests. Use
+  W3C `traceparent` when tracing is enabled.
+- Trace HTTP handlers, domain services, database and cache calls, and workers.
+  Configure sampling; retain error and slow-request sampling at least as high
+  as normal traffic. Record endpoint rate, errors, and duration; queue depth,
+  age, failures and retries; pool saturation, cache hit rate, CPU, and memory.
+  Keep labels bounded and exclude user IDs, emails, and raw URLs.
+- Include timestamp, level, service, environment, release, request or job ID,
+  route, duration, and outcome in structured logs. Log errors once at the
+  handling boundary with safe context. Never log bodies, credentials, cookies,
+  authorization headers, payment data, or personal data.
+- Add `/health` for liveness and `/ready` for readiness when used by the
+  platform. Alert on sustained 5xx, p95 latency, backlog, repeated job failures,
+  database saturation, and auth failures. Give alerts owners and runbooks; set
+  retention from cost and privacy needs. Capture browser errors and Web Vitals
+  only through the approved analytics path.
+
+## HTTP, Inertia, and OpenAPI
+
+### Contracts and authorization
+
+- Use Laravel `Valid<T>` for bodies and `Query<T>` for filters. Put the body
+  extractor last. Declare who can submit every validated input. Use explicit
+  fill structs for model writes and distinguish absent fields from fields to
+  clear. Authorize protected operations, including jobs and scripts.
+- Use explicit page props for Inertia. Use ordinary paths, methods, statuses,
+  and bodies for JSON APIs; do not add RPC envelopes.
+
+### Server assembly and request lifetime
+
+- Configure Laravel in `src/app.rs`. Register web routes and Inertia middleware
+  in the web group. Share process-wide resource handles, not per-request pools.
+  Bound request work. Respect cancellation and graceful shutdown where supported.
+
+### Routing and public boundaries
+
+- Keep JSON API, auth, webhook, and health routes distinct from Inertia pages.
+  Unknown JSON API routes must not return frontend HTML. Keep cookies and
+  page visits same-origin. Allow cross-origin APIs only for a named need.
+  Return documented public errors without internal details.
+
+### OpenAPI support for JSON APIs
+
+- Add an OpenAPI contract only for a JSON API that needs it. Document real
+  paths, parameters, bodies, responses, errors, and security. Use a tool that
+  supports the pinned Laravel setup; do not add an Axum router to export it.
+- If the project publishes a spec, preserve its URL or use `/openapi.json` and
+  enforce access policy. Keep internal-only schemas and secrets out of public
+  docs. Generate frontend types with `openapi-typescript` and use
+  `openapi-fetch` for typed clients when useful. Do not generate clients for
+  Inertia page visits.
+- Keep a deterministic offline spec export when adopted. Check spec and type
+  drift in CI. Do not hand-edit generated definitions. Validate network data
+  at runtime when needed.
 
 ## Environment and validation
 
-- Read application configuration and bindings only through `packages/env`.
-- Read server values from the Worker's `env` bindings. Use an Effect
-  ConfigProvider for scalar configuration and Effect Schema for boundary data.
-- Supply D1, R2, KV, and other resource bindings as typed Effect services. Do
-  not parse resource objects as strings or resolve them through `process.env`.
-- Validate required configuration before its first use. Do not skip validation
-  in CI; provide valid configuration for CI jobs that execute the app.
-- Do not read `.env` directly from application code. Local Node.js scripts may
-  use a separate validated config provider through the same environment package.
-- Do not use `import.meta.env` as the server's environment source. Expose only
-  approved public build values to client bundles.
-- Keep secrets server-only. Use Alchemy's secret handling and Cloudflare secret
-  bindings. Never expose credentials in client exports, logs, errors, or state
-  files committed to git.
-- Keep local environment and secret files untracked. Do not embed secret values
-  in `alchemy.run.ts`.
-- Bind local development resources through the same typed services as production.
-- Use one local application origin and the project's configured port. Do not
-  create a second API listener.
-- Use the selected Alchemy local mode and Cloudflare runtime integration for D1,
-  R2, KV, and queues. Do not run PostgreSQL or Redis containers.
-- If sessions use cookies, preserve the project's cookie names and expiry
-  contract. Set `httpOnly` and secure production settings.
-- Prefer host-only cookies and `sameSite: lax` for same-origin sessions. Use
-  `sameSite: none` only when the issuer/client contract requires cross-site
-  cookies, with `secure` enabled. Protect state-changing requests from CSRF.
-- When using OAuth/OIDC, verify state, PKCE where required, callback targets,
-  issuer, token signatures, audience, expiry, and identity schemas. Effect
-  validation does not replace authentication checks.
+### Configuration and secrets
 
-## OpenAuth authentication
+- Read and validate Rust server configuration in one server-only module before
+  use. Pass validated connection settings and credentials explicitly to
+  integrations. Do not scatter environment reads through services.
+- Put only approved public values in browser configuration under
+  `resources/js/lib/`. Treat `import.meta.env` values used by the client as
+  public. Keep credentials out of client exports, logs, errors, responses,
+  and build output.
+- Give CI jobs that execute the app valid isolated configuration. Static
+  tooling and OpenAPI export must not start the app or connect to services.
+  Keep `.env` and secret files untracked.
 
-- Use `createClient` from `@openauthjs/openauth/client`. Set the issuer to
-  `https://auth.yopem.com` through `packages/env`. Get the application's client
-  ID, callback URL, and subject contract from its configuration; do not invent
-  these values or change the external issuer without approval.
-- Keep the client and authentication services in `packages/auth`. Import only
-  client and subject APIs; do not add OpenAuth issuer, provider, or login UI code
-  to the application. The existing issuer stays outside Alchemy's app deployment.
-- Define subjects with Effect Schema through the pinned release's Standard
-  Schema adapter and OpenAuth's `createSubjects`. Match subject names and fields
-  issued by the existing server. Do not add Valibot or Zod for this integration.
-- Start authorization, handle callbacks, exchange codes, refresh tokens, and
-  log out through same-origin `/auth/*` handlers in the application Worker.
-  Browser redirects may visit the external issuer; API calls remain same-origin.
-- Use the authorization code flow with PKCE. Bind state and the verifier to the
-  initiating browser session, expire them, and consume them once. Validate state
-  before code exchange. Use the same approved callback URL for authorization
-  and exchange; accept only safe application-local return paths.
-- Wrap OpenAuth Promise APIs in Effect services. Handle both rejected Promises
-  and returned `err` results as typed failures. Verify access tokens with
-  `client.verify` and the subject schemas before RPC authorization; decoding a
-  token is not verification. Keep domain permissions separate from identity.
-- Keep tokens in server-managed sessions or secure, HTTP-only app cookies, not
-  browser storage. Persist refreshed access and refresh tokens when OpenAuth
-  returns them. Clear app sessions on logout or invalid refresh credentials.
-  Do not assume that clearing a cookie revokes the issuer's tokens or session.
-- Keep app cookies host-only. Do not share cookies across `.yopem.com` or depend
-  on issuer cookies as application sessions. Preserve the cookie and CSRF rules
-  above. Never log tokens, authorization codes, or PKCE verifiers.
+### Local services and session security
 
-## TanStack and application patterns
+- Use local PostgreSQL and, when needed, Redis through Docker Compose. Podman may
+  run equivalent containers when Docker is unavailable. Use isolated storage
+  resources for development. Do not use production data in local tests.
+- Preserve existing session names and expiry contracts. Set `httpOnly` and
+  secure production cookie settings. Prefer host-only cookies with
+  `sameSite: lax`; use `none` only when required, with `secure` enabled.
+  Protect state-changing requests from CSRF.
+- For OAuth/OIDC, verify state, PKCE, callback targets, issuer, signatures,
+  audience, expiry, and identity schemas. Validation is not authentication.
 
-- **Route organization:** use directory-based file routing in TanStack Start
-  and TanStack Router. Use folders for path segments, not dot-separated route
-  files such as `_desk.edit.$slug.tsx`. Put page UI in `home/index.tsx`, not
-  `home.tsx`. Put dynamic pages in `$slug/index.tsx`, not `$slug.tsx`.
-  Keep the root index in `routes/index.tsx`.
-- Use parenthesized route groups such as `(_desk)/` to organize related routes
-  without adding a URL segment. For example, use
-  `routes/(_desk)/edit/$slug/index.tsx` for `/edit/$slug`.
-  A route group does not create a layout or a route-level guard.
-- Use `route.tsx` only when a directory needs a parent route for shared layout
-  or route behavior. Use `_desk/route.tsx` for a pathless layout and put its
-  child routes in that directory. Keep `__root.tsx` as the root route.
-  Do not replace an existing `_desk` layout with `(_desk)` grouping and lose
-  its shared UI or guards. Preserve URLs, nesting, and access checks when
-  changing route files. Do not reorganize unrelated routes.
-- **Typed navigation:** use TanStack `Link`, `navigate`, and redirects with
-  typed `to`, `params`, and `search`. Do not build internal URLs by joining
-  strings. Use normal anchors for external links.
-- **URL state:** put shareable filters, sort order, pagination, and selected
-  tabs in search params. Validate them with `validateSearch` and the stack's
-  schema library. Keep temporary UI state, such as open dialogs, in components.
-- **Route data:** use loaders for data needed before a page renders. Reuse
-  feature query options and the shared QueryClient cache; do not add duplicate
-  query keys or API calls. Declare search params used by loaders in
-  `loaderDeps`. Do not add loaders to pages that do not need them.
-- **Shared layouts:** render `Outlet` in parent layout components. Keep index
-  page UI in the child `index.tsx`. Do not add parent routes only to match the
-  folder structure.
-- **Route access:** use `beforeLoad` for route access checks and redirects
-  before protected loaders run. Validate login return paths as application-local
-  paths. Server code must authorize each protected operation; client route
-  guards are not security boundaries.
-- **Route feedback:** set shared pending, error, and not-found UI defaults.
-  Override them only when a route needs different feedback or recovery. Report
-  missing records with `notFound`, not an empty success screen. Do not require
-  separate feedback files for each route.
-- **Route-local files:** prefer existing feature modules for components, hooks,
-  and queries. When files must stay beside a route, use the route generator's
-  ignored `-` prefix, such as `-components/`. Do not let helper files become
-  routes. Preserve the project's configured ignore rules.
-- **Route changes:** check URLs, route IDs, typed links, params, search
-  validation, layouts, and guards after moving route files. Let the route
-  generator update `routeTree.gen.ts`; never edit it by hand. Verify affected
-  direct links and navigation, including denied access and missing records.
+## Security hardening
 
-- **React components and TanStack Start routes:** write page UI directly in
-  `index.tsx` or the matching route file. Define the route component there and
-  register it with the route. Never create separate page components such as
-  `inbox-page.tsx` or `InboxPage` outside the route file. Do not make a route
-  render only an imported page component.
-- Keep components small, focused, and reusable. Extract UI parts such as
-  filters, lists, and forms when they have a distinct responsibility or actual
-  reuse. Compose these parts in the route file; do not extract the whole page.
-  Do not split components only to reduce line count. Keep reusable query options
-  and focused hooks in their owning feature modules.
+- Set security headers at the public origin. Use HTTPS only in production and
+  HSTS with `includeSubDomains` after verification. Set
+  `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, and a
+  `Permissions-Policy` that denies unused capabilities. Set
+  `frame-ancestors 'none'` unless embedding is required.
+- Use a Content Security Policy with nonces or hashes. Do not allow
+  `unsafe-eval`. Allow `unsafe-inline` only for a verified framework
+  requirement. Allow only required origins for scripts, connections, images,
+  frames, and workers. Allow approved analytics or payment origins only where needed, and permit
+  the PWA service worker with `worker-src 'self'`.
+- Rate limit public endpoints at the edge and in the application. Apply
+  stricter limits to sign-in, token, password, upload, checkout, and webhook
+  paths. Limit by IP and by authenticated user or tenant. Return `429` with
+  `Retry-After`. Do not rely on client-side limits.
+- Verify webhook signatures, timestamps, and replay windows before processing.
+  Make handlers idempotent. Queue slow work and acknowledge within the provider
+  timeout. Keep webhook routes public but rate limited and outside session
+  authentication.
+- Validate every outbound URL against an allowlist. Block loopback, link-local,
+  private, and metadata addresses for user-supplied URLs. Use HTTPS and limit
+  redirects. Do not fetch arbitrary URLs from server code.
+- In multi-tenant apps, scope every tenant-owned query and mutation by tenant ID at the service
+  boundary. Deny by default. Do not trust tenant IDs from the client. Add
+  authorization tests for cross-tenant reads and writes.
+- Keep CORS closed by default. Allow only known origins, methods, and headers.
+  Do not combine wildcard origins with credentials.
+- Commit the lockfiles. Run supported audits in CI. Review new dependencies,
+  install scripts, and licenses. Do not add a package to solve a problem that
+  platform APIs cover.
+- Rotate secrets on a schedule and after exposure. Use separate values for
+  development, preview, and production. Store them in the platform secret
+  store. Never send secrets to the client, logs, analytics, or error reports.
+- Return safe error messages to clients. Log details with a correlation ID
+  server-side. Do not expose stack traces, SQL, provider responses, or
+  configuration values.
 
-- Never spread TanStack Query query or mutation result objects. This includes
-  `...query`, `{ ...query }`, `...mutation`, and `{ ...mutation }`. Read or return
-  only the required properties explicitly. This rule does not apply to query
-  or mutation option objects.
+## Authentication and authorization
 
-- **TanStack Query:** `packages/rpc` owns the transport client and shared client
-  adapters. Feature `queries.ts` modules own application query keys and reusable
-  query and mutation options. Call the typed Effect RPC client in those options;
-  execute client Effects at this boundary and pass cancellation signals where
-  supported. Hooks and components consume the options. Do not use raw `fetch`
-  in components or duplicate definitions. Preserve existing placement until a
-  migration is part of the task.
-- **TanStack React Form:** use `useForm` with Effect Schema through its Standard
-  Schema adapter. Validate required fields on blur and submit, not on change or
-  mount, so untouched fields show no error. Repeat validation on the server.
-- **TanStack Table, when needed:** use `@tanstack/react-table` for tables that
-  need sorting, filtering, selection, or pagination. Use existing UI components
-  for rendering. Do not install it for a plain static table.
-- **TanStack Virtual, when needed:** use `@tanstack/react-virtual` for large
-  lists or tables when rendering all rows causes measured performance
-  problems. Keep keyboard navigation and accessibility intact.
-- **Server-only web logic:** use `createServerFn` where needed by TanStack Start.
-  Keep it server-only and use existing Effect services instead of copying logic.
-- **AI, when needed:** keep Effect AI provider setup and execution server-side.
-  Validate structured output and tool inputs with Effect Schema.
-- Use `lucide-react` icons only, with the `Icon` suffix in import names.
+### Mode and issuer
+
+`AUTH_MODE` is application configuration, not a Laravel setting. Implement
+and test both modes. Self-hosting defaults to no authentication when the
+setting is absent. Set `AUTH_MODE=true` for deployments that require sign-in.
+Do not expose private data on an untrusted network with authentication off.
+
+| `AUTH_MODE` in `.env` | Behavior                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `true`                | Use custom authentication through the shared [Yopem Accounts](https://accounts.yopem.com) instance. Enforce app authorization server-side. |
+| `off` or unset        | Default for self-hosting. Allow use without sign-in.                                                                                       |
+
+Use the shared instance's TinyAuth OIDC setup. Do not use the starter's
+session guard or built-in login, registration, or password flows. The app
+owns the OIDC callbacks and local session. See the [Yopem Accounts integration
+examples](https://github.com/yopem/accounts/tree/main/integrations).
+
+### Authorization and token lifecycle
+
+- Use app middleware to resolve the verified Yopem Accounts identity and
+  enforce access to protected routes. Use Laravel session and policy tools
+  where they fit the custom integration. Check the provider metadata, client
+  ID, callback allowlist, subject schema,
+  signing algorithms, issuer, audience, expiry, nonce, and key rotation. Do not
+  invent claims or settings. Report unverified integration requirements.
+- Use authorization code with PKCE and one-time, expiring state bound to the
+  initiating session. Check callback state before exchange. Allow only safe
+  application-local return paths. Verify tokens before reading identity.
+- Keep tokens in server-managed sessions or secure HTTP-only app cookies,
+  not browser storage. Persist refresh results when required. Clear app
+  sessions on logout or invalid refresh credentials. Do not log codes,
+  tokens, or verifiers. Preserve CSRF protection.
+- When authentication is off, do not require a user or redirect to sign-in.
+  Keep request validation, CSRF where applicable, rate limits, and webhook
+  verification active. Treat this mode as trusted self-hosted access; warn
+  operators not to expose private data on an untrusted network.
+
+## Inertia and application patterns
+
+### Routes and navigation
+
+- Define URLs in Laravel `src/routes/web.rs` and compose pages in
+  `resources/js/pages/`. Use kebab-case for all file and directory names
+  under `resources/js/`. React component names can stay in PascalCase.
+- Match Inertia page names to the exact file path without the extension:
+  `posts/edit-details` resolves to `resources/js/pages/posts/edit-details.tsx`.
+  When renaming starter pages, update `inertia::render` names, imports, and
+  `HandleInertiaRequests::error_page()` to match. Verify welcome and error
+  pages in both client and SSR builds.
+- Use Inertia `Link` and navigation for internal visits and normal anchors
+  for external links. Use the project's Laravel route URL helpers where
+  supported. Use Laravel redirects after mutations.
+- Keep filters, sort order, pagination, and selected tabs in URL query
+  parameters. Validate them on the server. Keep temporary state, such as open
+  dialogs, in components. Verify direct links and history after route changes.
+- Keep layouts in `resources/js/layouts/`. Preserve access checks, nested
+  layouts, and route behavior when moving pages. Enforce access through app
+  middleware and server-side policies, not client navigation guards.
+- Provide pending, empty, error, and not-found feedback. Return real missing
+  or denied statuses through the supported Laravel Inertia error flow.
+
+### Page composition and rendering
+
+- Server-render every public page on a direct visit. Render pages that
+  require sign-in on the client only. Both use Laravel routes and Inertia
+  navigation. Keep the rendering rule tied to the route, not to whether
+  the visitor happens to be signed in.
+- Check the installed adapter for a supported way to select SSR by route
+  or page. Do not assume `INERTIA_SSR=true` does this. If the adapter has no
+  selector, use a supported integration that limits SSR to public routes.
+  Do not pass protected page props to the SSR renderer. Report the gap if
+  the split cannot be implemented with the pinned version.
+- On direct visits, verify that public page content is in the initial HTML,
+  not just in serialized props. Verify that protected pages render in the
+  browser and that public pages hydrate without a markup mismatch.
+- Compose focused filters, lists, and forms directly in the page component.
+  Put reusable UI in `resources/js/components/`. Do not add a wrapper that
+  only forwards to a second page component.
+- Use `HandleInertiaRequests` for root view, asset versioning, and minimal
+  shared props. Type props to match Rust. Use deferred props only when useful,
+  with a loading state. Keep private fields and secrets out of page props.
+- Prefer named exports. If the pinned Inertia resolver requires a default
+  page export, follow its documented entry contract only at that boundary.
+  Do not default-export reusable React components or hooks.
+
+### Data and forms
+
+- Load page data through Laravel handlers and Inertia props. Use partial
+  reloads when they avoid unnecessary work. Do not add a separate query cache
+  or JSON endpoint for data already owned by the page.
+- Prefer Inertia `<Form>`; use Inertia `useForm` when programmatic control
+  is needed. Keep Laravel validation authoritative. Show field errors, preserve
+  form state on failure, make processing visible, and prevent duplicate
+  submissions. If client validation is needed, prefer blur and submit over
+  mount or every keystroke. Use Laravel redirects and flash after writes.
+- Use TanStack Table only for interactive tables that need it and TanStack
+  Virtual only for measured rendering problems. Preserve keyboard access.
+
+### Server integration and optional features
+
+- Keep AI provider setup and execution on the Laravel server. Validate tool
+  inputs and structured output at the server boundary.
+- Use `lucide-react` icons with the `Icon` suffix in import names.
 
 ## Yopem UI and StyleX
 
-- Read https://ui.yopem.com/docs/installation and each component's documentation
-  before setup or use. Use the Node.js-compatible `@yopem-ui/cli` to initialize
-  the target workspace and add components. Do not copy Bun commands from older
-  documentation.
-- Components are copied source, not a runtime component package dependency.
-  Import the installed local modules. Keep `ui.json` as the CLI's file record.
-- Use Yopem UI components before adding custom controls or Base UI primitives.
-  Keep semantic elements, accessibility, event handlers, and refs intact.
-- Use `stylex.create` and semantic tokens. Pass styles through `xstyle` on
-  Yopem UI components and `stylex.props(...)` on native or framework elements.
-  Use component props such as `variant` and `size` before local overrides.
-- Change shared tokens for application-wide styles. Preserve readable contrast
-  and focus, hover, and disabled states. Do not add Tailwind.
-- A fixed theme needs no provider. Add Yopem UI's theme runtime only for theme
-  switching. In SSR, place its script before hydration and use matching defaults
-  for the script and provider. Pass the CSP nonce when required.
-- Keep the CLI's StyleX build integration, aliases, root styles, and lint rules.
-  Merge tool settings into Vite+ rather than keeping generated standalone lint
-  files. Preserve CLI behavior and existing project settings during this merge.
-- Register `@yopem-ui/oxlint-plugin` in Vite+ with the recommended rules and
-  `no-raw-stylex-colors`. Keep the documented overrides for copied primitives
-  and document shells. Match component source paths to the repository layout.
-- Run a production build after UI setup or token changes. Check StyleX CSS
-  extraction and SSR behavior.
+### Source installation and styling
 
-## Cloudflare data and job rules
+- Read https://ui.yopem.com/docs/installation and component docs before use.
+  Run the compatible `@yopem-ui/cli` in the repository root. Keep `ui.json` there.
+  Set `@/*` to `./resources/js/*` and install copied primitives under
+  `resources/js/components/ui/`. Import local source, not a runtime UI package.
+- Use Yopem UI before custom controls or raw Base UI primitives. Retain their
+  semantic elements, accessibility, event handlers, and refs. Keep UI in the
+  owning app; do not create a shared UI package.
+- Use `stylex.create`, semantic tokens, `xstyle`, and `stylex.props(...)`.
+  Prefer component variants and sizes before overrides. Change shared tokens
+  for app-wide styles. Preserve contrast and focus, hover, and disabled states.
+  Do not add Tailwind for Yopem UI styles.
+- Use the [Yopem UI design system](https://ui.yopem.com/llms.txt). Use
+  [Polar](https://polar.sh) as a visual reference; do not name this design
+  reference in application code or commit history.
 
-- D1 uses SQLite semantics, not PostgreSQL semantics. Use Drizzle ORM's D1
-  adapter for every runtime database operation, including queries, inserts,
-  updates, deletes, batches, seeds, and maintenance scripts. Wrap asynchronous
-  execution in Effect services with typed errors. Do not bypass Drizzle with
-  direct D1 queries or add an Effect SQL client as a second data-access path.
-- Use Drizzle query builders and parameterized `sql` expressions when a query
-  needs custom SQL. Never concatenate untrusted values into SQL. Validate
-  inputs and returned data with Effect Schema, including custom SQL results.
-- Check the pinned Drizzle D1 adapter's capabilities. Do not assume it supports
-  interactive SQL transactions or streaming queries. Use Drizzle's D1 batch
-  API for supported atomic writes; do not emulate transactions with separate
-  requests.
-- Use Drizzle table definitions as the database structure source of truth.
-  Generate versioned SQL migrations with Drizzle Kit. Review generated SQL and
-  keep its migration metadata with the SQL files. Use custom Drizzle migrations
-  when schema changes or data backfills need SQL that cannot be generated.
-  Effect Schema validates application data; it does not define SQL migrations.
-- Apply those migration files through the pinned Alchemy D1 integration's
-  supported migration path as an explicit release step. Do not add a second
-  migration history or use schema push against shared or production databases.
-  Validate seed and backfill data with Effect Schema before database writes.
-- Configure Drizzle Kit and Drizzle Studio in `packages/db/drizzle.config.ts`.
-  Use Studio for database inspection. Default to local or isolated development
-  databases. Confirm the target before connecting to a remote database or
-  changing data. Studio edits bypass application validation; do not use them
-  instead of validated application operations or reviewed migrations.
-  Keep Studio credentials in untracked, server-only local configuration and
-  never expose Studio publicly.
-- Use Durable Objects when operations need coordinated state. Do not use KV for
-  permissions, locks, counters, or state that requires immediate consistency.
-- HTTP caches are not durable storage. Separate public and private responses;
-  never cache private responses under shared public keys.
-- Access R2 through Worker bindings. Check upload size, media type, magic bytes,
-  ownership, and download authorization. Keep bucket credentials out of clients.
-- Queue delivery can repeat. Make consumers idempotent.
-  Acknowledge messages only after successful work and configure bounded retries
-  and a dead-letter queue when needed.
-- Cron handlers enqueue bounded work instead of processing all records in one
-  execution. Use `ctx.waitUntil` only for permitted short background work.
-- Use Cloudflare Workflows for durable waits and resumable multi-step work.
-  Do not rely on a detached fiber or timer after a Worker invocation ends.
+### Theme and tooling integration
 
-## Code conventions not covered by shared config
+- A fixed theme needs no provider. For theme switching, run the theme script
+  before hydration with matching SSR and client defaults. Pass the CSP nonce
+  when required.
+- Preserve the CLI's StyleX build integration, source aliases, root styles,
+  and lint rules. Merge lint and format settings into `vite.config.ts`.
+  Keep plugin recommended rules, `no-raw-stylex-colors`, and documented
+  overrides for copied primitives and the root document. Match overrides to
+  `resources/js/components/ui/**` relative to the owning app.
+- For UI setup or token changes, run a production build locally. Check CSS
+  output and hydration in the browser.
 
-- React components and hooks use named `export function` declarations. Do not
-  use default exports for React code.
+### Brand assets
+
+Use the private [`yopem/resources`](https://github.com/yopem/resources) repository as the source for brand assets. Access it with the authenticated GitHub CLI (`gh`). Do not assume it is public.
+
+- **Logo:** Adapt `components/brand-logo.tsx` and `components/brand-logo-path.ts` to the app's frontend stack. Keep the original mark. Do not redraw it or add a dependency for it.
+- **Icons and manifest:** Copy these files from `icons/` to the app's public assets:
+  - `apple-touch-icon.png`
+  - `favicon-96x96.png`
+  - `favicon.ico`
+  - `favicon.svg`
+  - `site.webmanifest`
+  - `web-app-manifest-192x192.png`
+  - `web-app-manifest-512x512.png`
+- **Open Graph image:** Use `og.png`.
+- Point the favicon, manifest, and social metadata to the copied asset paths.
+
+## Accessibility
+
+- Meet WCAG 2.2 AA for every web screen. Treat accessibility as a release
+  requirement. Check it during implementation.
+- Prefer semantic HTML and the accessible Yopem UI and Base UI primitives.
+  Keep native roles and keyboard behavior. Do not replace a button, link, or
+  input with a clickable `div`.
+- Give every control a programmatic label. Connect help text and errors with
+  `aria-describedby`, set `aria-invalid`, and move focus to the first invalid
+  field on submit. Use a live region for asynchronous status and errors.
+- Support full keyboard operation. Provide a visible focus indicator, a skip
+  link, logical focus order, and focus return after dialogs and menus. Never
+  trap focus outside a modal.
+- Manage focus on route changes and announce the new page title. Keep one `h1`
+  per page and do not skip heading levels.
+- Meet contrast requirements: 4.5:1 for normal text and 3:1 for large text and
+  interactive boundaries. Do not use color alone to convey state.
+- Respect `prefers-reduced-motion`. Avoid autoplay, flashing, and motion that
+  cannot be paused. Keep content usable at 200% zoom and 400% reflow, and at
+  increased text spacing.
+- Use touch targets of at least 24 by 24 CSS pixels, with 44 by 44 preferred.
+  Keep controls usable with one pointer and with touch.
+- Give images useful `alt` text and mark decorative images empty. Hide
+  decorative icons from assistive technology and give icon-only buttons an
+  accessible name.
+- Use table captions and header scopes. Announce sort changes with `aria-sort`.
+  Do not use tables for layout.
+- Test with a keyboard only, at high zoom, and with a screen reader before
+  release. Add automated checks only as a supplement, not as the only test.
+
+## PWA, SEO, and analytics
+
+### PWA and offline
+
+- Every web app is a PWA. Ship a web manifest, a service worker, install
+  icons, and an offline fallback. Use `vite-plugin-pwa` with the pinned Vite
+  Plus and Laravel Inertia setup. Use one manifest at `/site.webmanifest`.
+  Do not let the plugin generate a second manifest.
+- Keep `site.webmanifest` and icons in `public/`. Provide 192 and 512 pixel
+  icons, a maskable icon, `start_url`, `scope`, `display: standalone`, theme
+  color, and background color. Do not put secrets in the manifest.
+- Precache only build assets and public static files. Use a network-first
+  policy for public document navigation and a clear offline fallback. Never
+  cache requests with `X-Inertia`, `/api` or `/auth` responses, webhook or
+  checkout responses, or authenticated HTML.
+- Register the service worker in the browser only, after the app loads. Do not
+  register it during SSR, build, or test. Prompt before activating a new
+  version, and remove old caches on activation.
+- Serve `sw.js` from the origin root with `Cache-Control: no-cache` and
+  `Service-Worker-Allowed: /`. Set `worker-src 'self'` in the CSP. Do not load
+  a service worker from another origin.
+- Verify installability, offline fallback, update, and cache cleanup.
+  Test with the network offline and with a slow connection.
+
+### SEO and discoverability
+
+- Render public content on the server. Do not depend on client JavaScript for
+  titles, descriptions, or primary content.
+- Set a unique title, meta description, canonical URL, and Open Graph and
+  Twitter metadata for every public route. Use Inertia `Head` and the Laravel
+  root view to expose metadata in SSR.
+- Generate `sitemap.xml` from public routes and serve `robots.txt`. Exclude
+  authenticated, preview, checkout, and duplicate URLs. Use `noindex` on
+  private and staging pages.
+- Add structured data only for real entities, such as Organization, WebSite,
+  Product, and BreadcrumbList. Keep it consistent with visible content.
+- Use one canonical host and one trailing-slash policy. Redirect permanent
+  moves with `301`. Return `404` for missing pages and `410` for removed
+  content.
+- Keep URLs stable and human-readable. Do not put session IDs or personal data
+  in URLs.
+- Do not index the PWA offline page.
+
+### Analytics
+
+- Use Google Analytics 4 and Umami through one analytics module in the web
+  app. Do not call `gtag` or `umami` from components.
+- Configure both providers through `.env` and the public client config:
+  `PUBLIC_ANALYTICS_ENABLED`, `PUBLIC_GA_MEASUREMENT_ID`,
+  `PUBLIC_UMAMI_SCRIPT_URL`, and `PUBLIC_UMAMI_WEBSITE_ID`. Configure Vite's
+  `envPrefix` as `PUBLIC_`. Expose only public values with this prefix. These
+  IDs are public, not secrets.
+- Load a provider only when its ID is present and analytics is enabled. Do not
+  fail the app when a value is absent. Disable analytics in tests and local
+  development unless explicitly enabled.
+- Set Google Analytics Consent Mode defaults to denied before loading the tag.
+  Load Google Analytics only after consent where law or policy requires it,
+  then update consent from the choice. Umami is cookieless by default, but
+  disclose it in the privacy policy.
+- Track a small, documented event taxonomy. Use stable names and a typed
+  `trackEvent` helper. Track page views from one Inertia navigation subscription, not from every
+  component.
+- Never send names, emails, user IDs, tokens, payment data, free-text input, or
+  URLs with query strings. Use opaque IDs only when necessary.
+- Allow approved analytics origins in the CSP. Do not cache analytics
+  scripts in the service worker. Keep analytics for web only unless the
+  project explicitly requests another target.
+
+## Payments
+
+Add payments only when requested. Use the approved provider and verify its
+contract before implementation.
+
+- Keep provider access server-only. Load the access token, webhook secret,
+  product IDs, and sandbox or production environment through validated config. Never
+  expose the access token or webhook secret to the client.
+- Create checkout sessions on the server from a configured product ID and the
+  authenticated customer. Redirect to the provider's hosted checkout. Do not collect
+  card data or embed payment fields.
+- Verify webhook signatures and timestamps before parsing. Reject invalid
+  requests with `403`. Deduplicate by webhook event ID and make handlers
+  idempotent. Acknowledge quickly and queue slow fulfillment.
+- Store provider customer, subscription, order, and event IDs. Derive
+  entitlements from subscription status in the database. Check entitlements at
+  the service boundary; do not trust client flags.
+- Handle activation, renewal, cancellation, past-due, refund, and revocation
+  events. Keep a reconciliation job or endpoint for missed webhooks.
+- Use the provider's customer portal for payment method and subscription changes.
+  Do not build card management.
+- Use sandbox mode for development and tests. Never use production keys in
+  local or preview environments.
+- Use a verified Rust SDK or documented provider HTTP API and a compatible
+  signature verifier. Check their pinned versions and webhook format first.
+
+## Rust data, storage, and background work
+
+### Models, PostgreSQL, and migrations
+
+- Use Laravel models and typed queries. Use parameterized SQL for direct
+  queries when needed; never concatenate untrusted SQL. Use Laravel's bounded
+  process-wide pool and supported transaction APIs. Verify rollback and
+  propagation; sharing a pool does not make operations atomic.
+- Keep `[lib] name = "app"` unless an existing workspace requires a different
+  name. Declare modules in `src/lib.rs` and their owning `mod.rs` files.
+  Eager load needed relationships and paginate with a stable order.
+- Give every CRUD resource a `status` field. Support `active`, `draft`, and
+  `in_trash` plus domain-specific states. Support a reversible trash action
+  and a separate, explicitly authorized permanent deletion action.
+- Use bounded timeouts and verify cancellation. Do not retry uncertain writes
+  without idempotency. Apply reviewed forward-only migrations from
+  `database/migrations/` through Laravel's supported migration command. Use
+  the migration registration in `src/app.rs` and keep `build.rs` up to date.
+  Never change a migration already run in a shared environment. Back up and
+  confirm the target before destructive work. Do not use schema push
+  or manual database edits in place of reviewed migrations.
+
+### Redis
+
+- Use the installed Laravel Redis driver where supported. Verify connection
+  management and atomic primitives against the pinned versions.
+- Keep key names, serialization, TTLs, invalidation, and error mapping in
+  owning cache services. Validate decoded values. Separate users, workspaces,
+  environments, and schema versions in keys. Never expose private values in
+  public caches. Specify outage and miss behavior; authorization fails closed.
+- Use atomic operations for coordination. In-process caches do not coordinate
+  multiple processes.
+
+### Objects through S3-compatible storage
+
+- Use Laravel storage with the supported S3-compatible driver for Cloudflare
+  R2. Verify endpoint and credential settings. Keep credentials server-only.
+- Put reusable storage access in Laravel services and domain keys and
+  workflows in the owning Laravel action or job. Validate size, type, magic
+  bytes, ownership, and download permissions. Use bounded streams with
+  backpressure and cancellation.
+- Presigned URLs are bearer access: authorize first, use short expiry, restrict
+  operations and keys, and never log URLs. Model partial failure, cleanup, and
+  idempotency across PostgreSQL, Redis, and object storage.
+
+### Background work, mail, and media
+
+- Use Laravel jobs, workflows, listeners, or the scheduler as appropriate.
+  In-memory tasks do not survive process failure. Use bounded concurrency and
+  graceful shutdown. Verify the selected driver's durability and connection
+  lifecycle; do not assume Redis or another queue protocol is interchangeable.
+  Keep workflow side effects in replay-safe steps. Keep schedule callbacks
+  in `src/console/mod.rs` thin; dispatch a job or call an action.
+- Keep producers, workers, queue names, and payloads in the owning domain.
+  Validate payloads on dequeue. Pass IDs and small values, not secrets or
+  large objects. Make jobs idempotent, bound retries and backoff, retain
+  failure evidence, and acknowledge only after required writes succeed.
+- Run workers and scheduled tasks through supported Laravel entrypoints.
+  Do not start them during SSR, build, or static checks.
+- Use Laravel mail with Cloudflare Email Sending over SMTP when needed.
+  Verify supported settings in the installed framework docs.
+- Use the Rust `image` crate for requested image processing. Bound input bytes,
+  dimensions, concurrency, and output size. Verify format support.
+
+## Code conventions
+
+### Types, declarations, and imports
+
+- Keep type safety. Do not use `any`, `as any`, or `as unknown as`. Use accurate
+  types, generics, narrowing, and schema decoding instead of unsafe assertions.
+- Use `const` when TypeScript reassignment is unnecessary. Use Rust `tracing`
+  for server logs. Do not use `console.log`; use appropriate console levels
+  in frontend tooling only when needed.
+- React components and hooks use named `export function` declarations. See
+  the Inertia page entry exception above.
 - Prefer function declarations for named functions. Let shared lint rules govern
   anonymous callbacks.
 - Prefer inferred return types unless a public contract needs an explicit type.
 - Use static imports. Do not use `await import()`.
 - Omit file extensions where the bundler supports this. Use valid Node.js ESM
   imports for scripts that run without a bundler.
+
+### Clarity and check failures
+
 - Add comments only for behavior that clear names and structure cannot explain,
   or for a required lint safety justification.
 - Apply the Readability contract to components and functions. Keep each
   responsible for one coherent task.
-- Fix check failures at their source. Do not suppress rules, weaken types, or
-  remove assertions to hide failures.
+- Fix check failures at their source. Refactor the code and try a solution
+  that satisfies the rule before considering a suppression. Do not weaken
+  types, remove assertions, or change rule settings to hide failures.
 
-## Vite+ tooling and shared configuration
+### IDs and random strings
 
-- Use `defineConfig` from `vite-plus` in `vite.config.ts`. This file owns all
-  lint and format configuration: Oxlint settings in `lint`, Oxfmt settings in
-  `fmt`. Put cached tasks in `run` and staged-file checks in `staged`.
-  Do not add test libraries, runners, or test configuration.
-- Use the root config for shared monorepo defaults. Keep workspace configs only
-  for required framework, runtime, or build settings.
-- Compose `@yopem/oxlint-config` with its React, TanStack Start, and Effect
-  presets in the root Vite+ `lint` block. Apply frontend presets to frontend
-  files and the Effect preset where Effect is used. Preserve plugin registrations
-  and set the shared base's type-aware options at the root; `extends` alone does
-  not apply these options.
-- Treat shared lint config as the source of truth for rules it covers. Do not
-  repeat those rules in this file or copy their definitions into local config.
-  Add only project-specific policies and required integrations.
-- Set `react-policy/no-restricted-hooks` to error with `restrictUseEffect: true`
-  to prohibit `useEffect`, `useCallback`, and `useMemo`. The shared React preset
-  warns on memoization hooks and does not restrict `useEffect` by default.
-- Keep shared React Doctor rules. Enable React Compiler diagnostics through a
-  compatible Oxlint integration when the shared presets do not supply them.
-  React Doctor rules alone do not provide these compiler checks.
-- Put formatting choices in `fmt`: no semicolons, double quotes, 80-column
-  lines, trailing commas, and the project's import order. Do not restate
-  formatter-enforced rules as agent instructions.
-- Extend `@yopem/typescript-config/base` or `@yopem/typescript-config/react` in
-  `tsconfig.json`. Keep required project overrides; do not copy shared compiler
-  settings or weaken them to clear diagnostics.
-- Vite+ owns Oxlint and Oxfmt execution. Keep `@yopem/oxlint-config` and
-  `@yopem-ui/oxlint-plugin` compatible with the Oxlint version bundled by the
-  selected Vite+ release. Verify peer dependencies before setup or upgrades.
-- CI runs Vite+ checks. Do not run `check`, `typecheck`, `vp check`,
-  `tsc --noEmit`, or equivalent commands unless the user explicitly asks.
-  Do not run them indirectly through scripts, hooks, or other tools.
-- Use Vite+ tasks for workspace ordering and caching instead of Turborepo.
-  Verify dependency ordering and file and environment tracking. Set `cache: false`
-  for deployment, remote migrations, seeds, and other external mutations; tasks
-  in `run.tasks` are cached by default.
-- Use Vite+ hooks and staged checks instead of Husky and lint-staged. Preserve
-  existing user hooks during setup. CI runs full checks; staged checks do not
-  replace them.
-- Do not create or maintain `oxlint.config.*`, `oxfmt.config.*`, `.oxlintrc.*`,
-  or `.oxfmtrc.*`. Merge CLI-generated lint and format settings into
-  `vite.config.ts`; verify them before removing generated standalone configs.
-- Do not add `turbo.json` or separate staged-check configuration alongside
-  Vite+. Move and verify required settings before removing old files.
-- `package.json` owns package scripts. `pnpm-workspace.yaml` defines workspace
-  packages; `pnpm-lock.yaml` is the dependency lockfile. Do not create lockfiles
-  for other package managers. Use `vp exec` for installed CLIs and `vp dlx`
-  for one-time package execution. Use `vp install`, `vp add`, and `vp update`
-  for dependencies. Do not call pnpm directly.
-  Read existing scripts and Vite+ tasks before running commands. Do not assume
-  project-specific script names. Use `vp run` for configured scripts and tasks;
-  built-in commands do not run same-named scripts. Do not define the same task
-  name in both `package.json` and `run.tasks`.
-- Vite+ builds and runs tasks. Alchemy owns Cloudflare resource management as
-  described in the deployment rules below.
-- Do not maintain Bun configuration, Bun lockfiles, Docker deployment files,
-  or hand-written Wrangler configuration alongside this stack.
-- Confirm the target environment before migrations, seeds, or deployment. Do
-  not run destructive resource commands or production seeds without approval.
+- In TypeScript, use [nanoid](https://github.com/ai/nanoid) to generate
+  IDs and strings of random characters.
+- In Rust, use [nid](https://docs.rs/nid/latest/nid/) to generate IDs and
+  strings of random characters.
+- Use `nid` string IDs for new application-owned database records created
+  by Laravel, including starter models you adopt in a new app. Set matching
+  types on primary and foreign keys before the first shared migration. Do
+  not use auto-incrementing numeric IDs for new application models.
+- Do not rewrite shipped migrations or replace existing keys in place.
+  Migrate legacy keys only through an explicit compatibility plan. Do not
+  replace provider subject IDs or keys required by framework-managed tables.
 
-## Infrastructure and single-Worker deployment
+## Build and deployment
 
-- Use Alchemy (`https://alchemy.run`) as the infrastructure source of truth.
-  Keep the root TypeScript infrastructure program in `alchemy.run.ts` and wire
-  package scripts to the entrypoint supported by the pinned Alchemy release.
-- Declare exactly one application Worker per environment. Source packages do
-  not become separate deployments. Do not create separate frontend and backend
-  Workers, Pages projects, containers, or an internal API service binding.
-- Use one custom TanStack Start Worker entrypoint in `apps/web` to compose
-  Effect RPC, frontend SSR, required auth routes, and other HTTP handlers.
-- Attach frontend static assets to that same Worker. Route API and auth requests
-  to Worker code before asset or SPA fallback can handle them.
-- Add `scheduled` and `queue` handlers to the same entrypoint when needed.
-  Export Durable Object and Workflow classes from that deployment when used.
-- Use the Alchemy TanStack Start integration only if the pinned version supports
-  this custom entrypoint and handlers. Otherwise, declare one Alchemy Worker
-  with the combined build output and assets. Never solve this by adding a second
-  Worker.
-- Declare D1 databases, R2 buckets, KV namespaces, Queues, required Durable Object
-  and Workflow bindings, AI bindings, routes, and Cron Triggers through Alchemy.
-  Add only resources required by the current task.
-- Keep runtime bindings, compatibility settings, asset routing, and public
-  configuration in Alchemy. Generated Worker configuration is build output,
-  not a second hand-maintained source of truth.
-- D1, R2, KV, Queues, and other managed resources remain separate Cloudflare
-  resources. One Worker means one deployed application script, not one resource.
-- Keep stage resources and Alchemy state separate. Do not share production
-  databases, buckets, or queues with local development and preview stages.
-- Protect durable resources from accidental deletion or replacement. Review
-  resource changes before deployment; use the pinned Alchemy release's supported
-  protection and state controls. Never run a destroy command without approval.
-- Run D1 migrations as an explicit release step. Verify migration results before
-  deploying code that needs them. Worker rollback does not roll back data.
-- CI runs Vite+ checks, the combined build, and Alchemy deployment. Keep Cloudflare
-  credentials and any sensitive Alchemy state out of git and build artifacts.
-- Do not deploy with Wrangler or dashboard edits as a parallel configuration
-  path. A tool may generate or consume runtime config internally under Alchemy.
+### Build artifacts and server integration
+
+- Build Laravel with Cargo using the pinned toolchain and lockfile. Run
+  `vp run build:ssr` to build the Inertia client and SSR assets. Package the
+  executable and the required runtime files. Verify asset paths against the
+  pinned framework before copying artifacts.
+- The starter disables SSR by default. Set `INERTIA_SSR=true` and run
+  `vp run ssr` alongside Laravel. The starter runs
+  `node bootstrap/ssr/app.js`. Keep the SSR service private. Confirm the
+  public SSR and protected SPA split in the deployed configuration.
+- Use one `Dockerfile` and one `docker-compose.yml` for development and
+  production. Set the published port with `APP_PORT` in `.env`; document
+  the default in `.env.example`. Keep SSR, database, and workers private.
+
+### Runtime and release safety
+
+- Pin tested Rust build and compatible runtime images plus the package
+  manager and supported SSR runtime. Do not use floating `latest` tags.
+  Use `vp install --frozen-lockfile` and Cargo locked mode for release builds.
+- On termination, drain requests within a limit and stop owned tasks.
+  Verify signal delivery in a local or test environment. Run migrations only as an
+  approved release step. Rollback does not undo database or storage writes.
+  Keep backups and recovery steps. Isolate environments and secrets.
+- Do not add deployment infrastructure unless requested.
+
+## Git hooks
+
+- Install a compatible Lefthook version and keep its configuration in the root
+  `lefthook.yml`. Use Lefthook as the Git hook manager. Preserve existing hook
+  behavior when migrating it.
+- On `pre-commit`, lint and check formatting for every applicable staged file.
+  Use the staged snapshot, not unstaged edits. Typecheck the full owning
+  projects and affected dependents so the staged changes are covered with
+  their real project configuration. Do not pass individual files to a
+  project-based typechecker as a substitute for project checking.
+- On `pre-push` to `origin`, run lint, format checks, and typechecks for the
+  full repository at each distinct pushed ref tip. Check the actual pushed
+  commits, not just the current working tree. Detect `origin` from the Git
+  hook's remote name or matching URL. Handle new branches, multiple refs, and
+  tags that point to commits; a deletion-only push has no snapshot to check.
+  Report unsupported refs instead of claiming that they passed.
+- Run checks against isolated snapshots or an equivalent safe method. Preserve
+  the index, unstaged and partially staged edits, untracked files, and pushed
+  commits. Use formatter check mode; do not rewrite files during a push. If a
+  commit hook applies fixes, protect partially staged changes and stage only
+  intended fixes. Do not silently add unrelated changes.
+- Route each file to the applicable tools. Handle added, changed, renamed, and
+  deleted paths; never pass deleted paths as existing files. Report unsupported
+  files that require checks and unavailable tool capabilities instead of
+  claiming coverage. A failed check blocks the commit or push. Keep full CI
+  checks enabled.
+- Run lint, format, and typecheck locally by default as well as in hooks.
+  Use the focused tests in Validation workflow for behavior changes.
+- Use Vite Plus and the frontend typecheck script, plus rustfmt, Clippy, and
+  Cargo checks for Rust. Cover all owning projects and affected dependents.
 
 ## Validation workflow
 
-- Use Playwriter directly in the browser to verify changed web user workflows.
-  Check observable results and browser errors.
-- Use `curl` to verify changed backend HTTP endpoints. Check response status,
-  headers, body, and expected side effects. Cover relevant success, validation,
-  and denied-access cases. Use the existing typed client for Effect RPC checks
-  that cannot use `curl` with the configured serialization and protocol.
-  Do not invent RPC envelopes.
-- Define expected results and relevant failure cases before implementation.
-  Select checks for the changed behavior; do not run unrelated test suites.
-- Verify permissions with anonymous, wrong-role, and cross-user requests when
-  relevant. Verify persistence by reading data through the application after
-  writes. For bug fixes, repeat the original failure scenario.
-- Check concurrency, duplicate requests, retries, timeouts, and recovery from
-  dependency failures when the changed behavior depends on them. Use isolated
-  local resources for failure checks.
-- Assert expected values and side effects, not only HTTP success. Use shell
-  assertions, existing Effect schemas, or platform assertion APIs. Use
-  `node:assert/strict` in local scripts only when pure logic needs a focused
-  check. Keep Node.js imports out of Worker and browser bundles.
-- Use Playwriter for browser CORS, cookie, and CSRF behavior. A successful
-  `curl` request does not verify browser enforcement.
-- Run the existing production build when changes affect bundling, runtime
-  boundaries, or build configuration. Do not run scripts that invoke prohibited
-  checks unless the user explicitly asks.
-- Do not create test files for routine changes or run automated test suites
-  by default. Do not install test libraries or runners.
-- Record prerequisites, repeatable inputs, commands or browser steps, and
-  expected results. Save sanitized results locally and inspect them before
-  claiming success. Keep credentials and private data out of saved evidence.
-- Use local development resources and data for browser and backend validation.
-  Do not use production accounts, change the live issuer, or change production
-  data.
-- Create or run a focused test only when Playwriter and `curl` cannot verify a
-  critical behavior, or when the user explicitly requests it. Explain the need.
-  Use existing tools or platform APIs; do not add test libraries or runners.
-- Keep any new test files, fixtures, and artifacts local and uncommitted. Add
-  their exact paths or a dedicated local directory to `.gitignore` before
-  creating them. Verify they are ignored before committing. Do not delete,
-  untrack, or change existing committed tests or CI without an explicit request.
-- CI owns check and typecheck execution. Never run `check`, `typecheck`,
-  `vp check`, `tsc --noEmit`, or equivalent commands unless the user explicitly
-  asks. Do not run them indirectly through scripts, hooks, or other tools.
-- For documentation-only changes, review the changed text for stale references
-  and conflicting instructions. No browser session or source tests are needed.
-- Report what you verified, what you could not verify, and any remaining risk.
+### Laravel tests
+
+- Load `testing-laravel-rust-apps`. Read `testing.md` and the applicable
+  subsystem guides bundled with the installed `laravel-rust` version.
+- Define the expected behavior and focused tests before changing application
+  behavior. Put HTTP feature tests in `tests/`, grouped by resource. Use
+  `#[laravel::test]` to send requests through the app and check the response,
+  database changes, and dispatched work. Test app behavior, not Laravel itself.
+- Use an isolated test database, `refresh_database()`, and model factories.
+  Use Laravel subsystem fakes for external effects. Do not mock database
+  queries. Test jobs, listeners, and scheduled work directly; do not invoke
+  the scheduler to test a job.
+- For changed endpoints, cover the cases that apply: guest access, denied or
+  cross-tenant access, invalid input, and a valid request. For an Inertia form,
+  check the redirect, field errors, and saved data as applicable.
+
+### React Doctor
+
+- Add `react-doctor` as an app development dependency.
+  From the repository root, run `pnpm exec react-doctor . --scope full --verbose`.
+  Run this check in CI and after changes to `resources/js/` or its tooling.
+- Include all supported source files in `resources/js/`. Do not use a
+  changed-files scan in place of the full scan. Require a project score
+  of `100/100` and no findings in `resources/js/`.
+- Fix the cause of each finding and rerun the full scan. Do not exclude
+  files or disable rules to reach 100. If the scan fails or skips source
+  files, report the check as incomplete.
+
+### Run checks
+
+- After implementation, run lint, format, typecheck, and the affected tests.
+  Select test files or cases by name. Do not run the full project suite.
+- Check browser behavior locally when it cannot be verified by an HTTP test,
+  such as hydration, keyboard use, or offline behavior. Save evidence for
+  those checks outside tracked files. Ask for approval before deployment,
+  production access, or destructive operations.
+- Fix the cause of failures and rerun the affected checks. Do not disable
+  checks or tests to make them pass. Report results and any checks not run.
 
 ## Generated, runtime, and protected files
 
-- Do not manually edit generated route trees, framework caches, Worker config,
-  binding types, or Alchemy-generated output.
-- `routeTree.gen.ts`, `.tanstack/`, build output, and local runtime state are
-  generated and ignored.
-- Keep Cloudflare bindings and server services out of browser bundles. Keep
-  Node.js-only tooling out of deployed Worker code.
-- Do not commit secrets, local environment files, sensitive infrastructure state,
+- Do not manually edit generated asset manifests, framework caches, or
+  migration metadata. Use their owning tools.
+- Ignore build output and local runtime state. Commit reviewed Laravel
+  migrations and required migration files.
+- Keep Rust server integrations, credentials, and services out of browser
+  bundles. Generated frontend API types and client modules must be browser-safe.
+- Do not hand-edit generated OpenAPI types. Follow the project's documented
+  policy for committing or ignoring generated specifications and types.
+- Do not commit secrets, local environment files, credentials, sensitive logs,
   build output, dependency caches, or temporary files.
 
 ## Git and completion
@@ -918,10 +1066,46 @@ Use the ownership table and growth rules above for file placement.
 - Check `git status` before and after work.
 - Do not include unrelated files in a commit.
 - Before completion, check that each new file belongs to its owning domain
-  or shared module. Check that cross-feature dependencies remain acyclic,
-  business logic is not copied across entrypoints, and direct database calls
-  meet the simple-operation rule in Architecture boundaries.
-- Follow the Validation workflow above. Inspect browser results, backend HTTP
-  responses, and any explicitly requested command output. Report unresolved boundary violations
-  and tooling gaps. Do not treat written rules as proof of enforcement.
-- Final response must state changed files, checks run, and any skipped check.
+  or shared module. Check that cross-domain dependencies remain acyclic
+  and handlers, jobs, and commands do not copy business logic.
+- Follow the Validation workflow above. Report changed files, tests and
+  checks run, and any checks not run with the reason. Report unresolved
+  boundary violations and tooling gaps.
+- Use one Conventional Commit. Follow the repository title and body limits,
+  and use Simplified Technical English in new instructions and comments.
+
+## Framework skills
+
+Use the upstream skill names below in `.agents/skills/`. In a global skill
+installation, the short names may have a `laravel-rust-` prefix. Read the
+installed crate's Markdown docs through `writing-laravel-rust-apps` before
+selecting framework APIs. Apply project-specific Inertia and Yopem UI rules
+where the generic starter examples differ.
+
+| Skill                       | Required practice when the task applies                                                                                                                                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `writing-laravel-rust-apps` | Locate the installed crate docs with `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` using Node.js. Use resource handlers for HTTP work, focused sub-resources for other operations, and plain functions in `src/actions/` for shared workflows.      |
+| `database-and-models`       | Keep each model, its policy, and its factory together. Use typed columns and explicit eager loading. Add a forward migration instead of editing one that already ran in a shared environment.                                                                          |
+| `validation-and-input`      | Use Laravel `Valid<T>` for bodies and `Query<T>` for query strings. Put the body extractor last; use `ValidRequest<T>` if the handler also needs the request. Declare who can submit the input. Use `Sometimes<T>` for PATCH fields that can be omitted.               |
+| `auth-and-authorization`    | When auth is enabled, use the app’s Yopem Accounts identity and route middleware. Check model access with policies. Treat sign-in and input validation as separate from permission checks.                                                                             |
+| `queues-and-workflows`      | Use jobs for durable background work and workflows for durable multi-step work. Declare the Rust modules and add framework migrations for database-backed queues or workflows. Put workflow side effects in replay-safe steps. Keep scheduled callbacks thin.          |
+| `inertia-frontend`          | Resolve page names under `resources/js/pages/`. Use `HandleInertiaRequests` for shared props and Inertia `<Form>` or `useForm` for submissions. Return Laravel redirects and validation errors; do not add a parallel client validation schema.                        |
+| `testing-laravel-rust-apps` | Use resource-based HTTP feature tests with the test database, model factories, and subsystem fakes. Check response and saved state. Test jobs, listeners, and scheduled actions directly. Run only affected test files or cases.                                       |
+| `upgrading-laravel-rust`    | Record the resolved version with `cargo pkgid laravel-rust`. Keep existing features and local patches. After the update, read the new version’s `docs/upgrade.md` and apply relevant steps in version order. Run the affected checks and inspect `route:list` locally. |
+
+## Sources
+
+- Laravel for Rust: https://docs.rs/laravel-rust/ and the installed crate docs.
+- Official Laravel Rust 0.x skills: https://github.com/laravel/rust/tree/0.x/.agents/skills.
+- Inertia v3: https://inertiajs.com/docs/v3 (use the crate docs for Rust APIs).
+- Vite Plus: https://viteplus.dev/.
+- Import a legacy lockfile: https://pnpm.io/cli/import.
+- Rust and Cargo: https://doc.rust-lang.org/cargo/.
+- Google Rust Style Guide: https://google.github.io/styleguide/rustguide.html.
+- Yopem UI: https://ui.yopem.com/docs/installation.
+- Yopem Accounts: https://github.com/yopem/accounts/tree/main/integrations.
+- OpenAPI TypeScript and openapi-fetch: https://openapi-ts.dev/.
+- PWA: https://vite-pwa-org.netlify.app/.
+- WCAG 2.2: https://www.w3.org/TR/WCAG22/.
+- Google Analytics 4: https://developers.google.com/analytics/devguides/collection/ga4.
+- Umami: https://umami.is/docs.
