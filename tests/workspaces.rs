@@ -33,7 +33,7 @@ async fn local_workspace_can_be_created_listed_and_updated(app: Application) -> 
         .equals("workspaces.0.name", "Studio")
         .equals("workspaces.0.timezone", "Europe/Paris")
         .equals("workspaces.0.status", "active");
-    app.patch(&format!("/workspaces/{}", workspace.id))
+    app.patch(format!("/workspaces/{}", workspace.id))
         .form([("name", "Renamed"), ("timezone", "UTC")])
         .await
         .assert_redirect_to("/workspaces");
@@ -85,7 +85,7 @@ async fn workspaces_are_isolated_by_verified_subject(app: Application) -> larave
         .assert_ok()
         .assert_inertia()
         .equals("workspaces", json!([]));
-    app.patch(&format!("/workspaces/{}", workspace.id))
+    app.patch(format!("/workspaces/{}", workspace.id))
         .with_session(second)
         .form([("name", "Stolen"), ("timezone", "UTC")])
         .await
