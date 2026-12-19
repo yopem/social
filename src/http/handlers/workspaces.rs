@@ -24,6 +24,15 @@ fn owner(session: &Session) -> laravel::Result<String> {
     Ok(format!("user:{subject}"))
 }
 
+pub(super) async fn owned_workspace(session: &Session, id: String) -> laravel::Result<Workspace> {
+    let owner = owner(session)?;
+    Workspace::query()
+        .filter(Workspace::id.eq(id) & Workspace::owner.eq(owner) & Workspace::status.eq("active"))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
 pub async fn index(session: Session) -> laravel::Result<impl IntoResponse> {
     let owner = owner(&session)?;
     let workspaces = Workspace::query()
@@ -55,12 +64,7 @@ pub async fn update(
     Params(id): Params<String>,
     Valid(input): Valid<WorkspaceInput>,
 ) -> laravel::Result<Redirect> {
-    let owner = owner(&session)?;
-    let mut workspace = Workspace::query()
-        .filter(Workspace::id.eq(id) & Workspace::owner.eq(owner))
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(404))?;
+    let mut workspace = owned_workspace(&session, id).await?;
     update!(workspace { ..input }).await?;
     Ok(Redirect::to("/workspaces"))
 }
