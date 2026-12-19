@@ -1,0 +1,16 @@
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!src/
+!database/
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!vite.config.ts
+!tsconfig.json
+!resources/
+!public/
+!docker-entrypoint.sh
+public/build/
+public/hot

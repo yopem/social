@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "files": {
+    "resources/js/styles/tokens.stylex.ts": "sha256-MBNXjd+4a4LGVMuGly1+42djXnHbS/b0WeSod1IG+Gs=",
+    "resources/css/app.css": "sha256-xcE/9++rXB2XjazRkcK8+r5iFzvhhVNB+E+CrP+Qung=",
+    "resources/js/lib/stylex.ts": "sha256-LGorihfdgskJvXQf5t2vxeGrxBP+OwYH1DnBu+oS5n4=",
+    "resources/js/components/ui/box.tsx": "sha256-vs8HOoMQVGKD0dKszbR21yUWKdoQyumByKiyLqxusCU=",
+    "resources/js/components/ui/heading.tsx": "sha256-GjWiQH1fcAo08ZfU5/Hlq4BQhFxeqkxH298Ph3hDG1c=",
+    "resources/js/components/ui/text.tsx": "sha256-4NaWNCrzBWtzyrdhnfz7BOdz1CNtsk29jDd2wLW0318=",
+    "resources/js/components/ui/spinner.tsx": "sha256-T0eCM24+s0MPpT34tct0ek8T0H3bBDrEtpAbiEf/SNs=",
+    "resources/js/components/ui/button.tsx": "sha256-9qwvThckwr9UocEvTatOw4ZcZ4W+6wBc7hYI5DJcxCU=",
+    "resources/js/components/ui/scroll-area.tsx": "sha256-1DqmcyAU0Y8MzJDO+UqQJDXNJE56fcqZa7upUM/eBhM=",
+    "resources/js/components/ui/dialog.tsx": "sha256-Ngx0tQNBFZQjHbA3mecx65SuuE7Fe9CSkEuEYajzKUE=",
+    "resources/js/components/ui/input.tsx": "sha256-+0458P4y3r63iCZeSg+aoII5PZxVUrcPfN22zdFy/n0=",
+    "resources/js/components/ui/textarea.tsx": "sha256-+iYN9Tw9IlWnbJrk+IO5Awac01d3NLImm0F6F5racRA=",
+    "resources/js/components/ui/select.tsx": "sha256-VLQhT4ZUfimyx7xFC36HktsCrxHRj3Y1J7gsAmz0xQA=",
+    "resources/js/components/ui/badge.tsx": "sha256-ddaoD2WkHWw4sj99v3fxiqsIyRfbWLnxyPoSLsgowaw=",
+    "resources/js/components/ui/checkbox.tsx": "sha256-u163n9WKqv5CcdVkyOsJ+dfvs/ZrLbUPhCrIHIDJ+mQ=",
+    "resources/js/components/ui/stack.tsx": "sha256-boya5D0zo/Izv8+Gk1wbMt7DD5aufr2aeXjrrkqWTiA=",
+    "resources/js/components/ui/calendar.tsx": "sha256-BbX5jii8OovHCUz6mky4ryslZygoezS97R6JknJq4tc=",
+    "resources/js/components/ui/popover.tsx": "sha256-R9K+tvnoo/d84wExQpQex13CXKjqNm0fQR12LwI0PWc=",
+    "resources/js/hooks/use-event-callback.ts": "sha256-28rZ/AdH+TGs7SjY6wvt6v3bUThJ0Nk8rbLcHaK7Kew=",
+    "resources/js/themes/theme.tsx": "sha256-dOFIDn7Ei+CF0cApTGAFJ9Zvgt9UwrhTh0e68a0FAeg=",
+    "resources/js/themes/theme-provider.tsx": "sha256-/Uoa2NrtrJscDvuyYPp8nKEcjQise0zdTddiiIdGzDI=",
+    "resources/js/components/ui/empty.tsx": "sha256-Yi7Q4WPx+XMXl/pK5e8dfgtsAQjgnNIrelGGdbRtQH4=",
+    "resources/js/components/ui/container.tsx": "sha256-1fBSKhSZlkX8QJ8w7aUkzECpIvix1u880n0G9RSbols=",
+    "resources/js/components/ui/hstack.tsx": "sha256-HWFbfH2LQtsfYhlzLaZaPcUwGri39L1CdzDNQvanO5A=",
+    "resources/js/components/ui/label.tsx": "sha256-OxVl9EnCWHMpk1rVnfaEe7HoFl4opQIp4Pw1pA+Ttls=",
+    "resources/js/components/ui/menu.tsx": "sha256-9otkBZBn+NH59MCeVtU5SOdZc6vpvObPpagzg7CZnlc="
+  },
+  "provider": "base-ui",
+  "paths": {
+    "ui": "resources/js/components/ui",
+    "components": "resources/js/components",
+    "hooks": "resources/js/hooks",
+    "lib": "resources/js/lib",
+    "styles": "resources/js/styles",
+    "theme": "resources/js/themes"
+  },
+  "sourceRoot": "resources/js",
+  "provenance": {
+    "resources/js/styles/tokens.stylex.ts": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "base": "0.1.0"
+      },
+      "target": "@/styles/tokens.stylex.ts"
+    },
+    "resources/css/app.css": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "base": "0.1.0"
+      },
+      "target": "@/styles/styles.css"
+    },
+    "resources/js/lib/stylex.ts": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "base": "0.1.0"
+      },
+      "target": "@/lib/stylex.ts"
+    },
+    "resources/js/components/ui/box.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "box": "0.1.0"
+      },
+      "target": "@/components/ui/box.tsx"
+    },
+    "resources/js/components/ui/heading.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "heading": "0.1.0"
+      },
+      "target": "@/components/ui/heading.tsx"
+    },
+    "resources/js/components/ui/text.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "text": "0.1.0"
+      },
+      "target": "@/components/ui/text.tsx"
+    },
+    "resources/js/components/ui/spinner.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "spinner": "0.1.0"
+      },
+      "target": "@/components/ui/spinner.tsx"
+    },
+    "resources/js/components/ui/button.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "button": "0.1.0"
+      },
+      "target": "@/components/ui/button.tsx"
+    },
+    "resources/js/components/ui/scroll-area.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "scroll-area": "0.1.0"
+      },
+      "target": "@/components/ui/scroll-area.tsx"
+    },
+    "resources/js/components/ui/dialog.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "dialog": "0.1.0"
+      },
+      "target": "@/components/ui/dialog.tsx"
+    },
+    "resources/js/components/ui/input.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "input": "0.1.0"
+      },
+      "target": "@/components/ui/input.tsx"
+    },
+    "resources/js/components/ui/textarea.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "textarea": "0.1.0"
+      },
+      "target": "@/components/ui/textarea.tsx"
+    },
+    "resources/js/components/ui/select.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "select": "0.1.0"
+      },
+      "target": "@/components/ui/select.tsx"
+    },
+    "resources/js/components/ui/badge.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "badge": "0.1.0"
+      },
+      "target": "@/components/ui/badge.tsx"
+    },
+    "resources/js/components/ui/checkbox.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "checkbox": "0.1.0"
+      },
+      "target": "@/components/ui/checkbox.tsx"
+    },
+    "resources/js/components/ui/stack.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "stack": "0.1.0"
+      },
+      "target": "@/components/ui/stack.tsx"
+    },
+    "resources/js/components/ui/calendar.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "calendar": "0.1.0"
+      },
+      "target": "@/components/ui/calendar.tsx"
+    },
+    "resources/js/components/ui/popover.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "popover": "0.1.0"
+      },
+      "target": "@/components/ui/popover.tsx"
+    },
+    "resources/js/hooks/use-event-callback.ts": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "use-event-callback": "0.1.0"
+      },
+      "target": "@/hooks/use-event-callback.ts"
+    },
+    "resources/js/themes/theme.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "theme": "0.1.0"
+      },
+      "target": "@/theme/theme.tsx"
+    },
+    "resources/js/themes/theme-provider.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "theme": "0.1.0"
+      },
+      "target": "@/theme/theme-provider.tsx"
+    },
+    "resources/js/components/ui/empty.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "empty": "0.1.0"
+      },
+      "target": "@/components/ui/empty.tsx"
+    },
+    "resources/js/components/ui/container.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "container": "0.1.0"
+      },
+      "target": "@/components/ui/container.tsx"
+    },
+    "resources/js/components/ui/hstack.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "hstack": "0.1.0"
+      },
+      "target": "@/components/ui/hstack.tsx"
+    },
+    "resources/js/components/ui/label.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "label": "0.1.0"
+      },
+      "target": "@/components/ui/label.tsx"
+    },
+    "resources/js/components/ui/menu.tsx": {
+      "registryUrl": "https://ui.yopem.com/r",
+      "items": {
+        "menu": "0.1.0"
+      },
+      "target": "@/components/ui/menu.tsx"
+    }
+  },
+  "importPrefix": "@"
+}

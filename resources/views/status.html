@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="light dark">
+        <meta name="robots" content="noindex, nofollow">
+        <title>{% block title %}{% endblock %} — Social</title>
+        {% include "icons" %}
+        {{ vite_react_refresh() }}
+        {{ vite("resources/js/pages/status.tsx") }}
+    </head>
+    <body>
+        <div id="status-page">
+            <main aria-labelledby="status-title">
+                <h1 id="status-title">{{ self.title() }}</h1>
+                <p id="status-detail">{% block detail %}{% endblock %}</p>
+                {% block action %}{% endblock %}
+            </main>
+        </div>
+    </body>
+</html>

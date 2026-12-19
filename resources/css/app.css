@@ -1,0 +1,298 @@
+@layer yopem-reset, theme, base, components, utilities, yopem-base, priority1, priority2, priority3, priority4, priority5, priority6, priority7, priority8, priority9, priority10;
+
+@stylex;
+
+.skip-link {
+  position: fixed;
+  z-index: 10;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: Canvas;
+  color: CanvasText;
+  text-decoration: underline;
+}
+
+.skip-link:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-announcement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.skip-link:focus-visible,
+main a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@layer yopem-reset {
+  *,
+  *::before,
+  *::after {
+    border: 0 solid;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    text-size-adjust: 100%;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  button,
+  input,
+  optgroup,
+  select,
+  textarea {
+    background-color: transparent;
+    border-radius: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    opacity: 1;
+  }
+
+  button,
+  select {
+    text-transform: none;
+  }
+
+  button,
+  input:where([type="button"], [type="reset"], [type="submit"]) {
+    appearance: button;
+  }
+
+  ol:not([data-slot="list"]),
+  ul:not([data-slot="list"]),
+  menu {
+    list-style: none;
+  }
+
+  img,
+  svg,
+  video,
+  canvas,
+  audio,
+  iframe,
+  embed,
+  object {
+    display: block;
+    vertical-align: middle;
+  }
+
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+@layer yopem-base {
+  .base-ui-disable-scrollbar {
+    scrollbar-width: none;
+  }
+
+  @supports not (scrollbar-width: none) {
+    .base-ui-disable-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  @supports (-webkit-backdrop-filter: none) {
+    .base-ui-scroll-area-content {
+      --scroll-area-overflow-x-start: initial;
+      --scroll-area-overflow-x-end: initial;
+      --scroll-area-overflow-y-start: initial;
+      --scroll-area-overflow-y-end: initial;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot] {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Base UI owns these measured transition containers. Viewport's render prop
+     targets the outer viewport, not its current/previous content wrappers. */
+  :where([data-slot="popover-viewport"], [data-slot="tooltip-viewport"])
+    :where([data-current], [data-previous]) {
+    inline-size: calc(
+      var(--popup-width) - 2 * var(--viewport-inline-padding) - 2px
+    );
+    opacity: 1;
+    transition-property: opacity;
+  }
+
+  :where([data-slot="popover-viewport"], [data-slot="tooltip-viewport"])
+    :where([data-current], [data-previous])[data-ending-style],
+  :where([data-slot="popover-viewport"], [data-slot="tooltip-viewport"])
+    :where([data-current], [data-previous])[data-starting-style] {
+    opacity: 0;
+  }
+
+  [data-slot="tooltip-viewport"] [data-previous] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-slot="chart"] svg[role="img"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(
+    [data-block-hover="control"],
+    [data-block-hover="file"] [data-slot="file-upload"] button,
+    a[data-block-hover="link"],
+    [data-block-hover="prose"] a,
+    a[data-block-hover="decoration"]
+  ):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled],
+    [data-loading],
+    [inert],
+    [inert] *,
+    a:not([href]),
+    a[href=""],
+    a[href="#"]
+  ) {
+    &:is([data-block-hover="control"], button) {
+      transition-property: box-shadow, translate !important;
+
+      &:not([data-slot="switch"][role="switch"]) {
+        transition-duration: 150ms !important;
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
+      }
+
+      &:hover:not(:focus-visible, :has(:focus-visible)) {
+        translate: 0 -1px;
+      }
+    }
+
+    &[data-slot="switch"][role="switch"] {
+      transition-property: background-color, box-shadow, translate !important;
+    }
+
+    &:where(a[data-block-hover="link"], [data-block-hover="prose"] a) {
+      transition: text-underline-offset 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+      &:hover:not(:focus-visible) {
+        text-decoration-line: underline;
+        text-underline-offset: 0.3em;
+      }
+    }
+
+    &[data-block-hover="decoration"] {
+      transition: text-decoration-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+}
+
+[data-rust-artwork="canvas"],
+[data-rust-artwork="light"],
+[data-rust-artwork="drawing"],
+[data-rust-artwork="noise"] {
+  position: absolute;
+  inset: 0;
+}
+
+[data-rust-artwork="canvas"] {
+  background: #232321;
+}
+
+[data-rust-artwork="light"] {
+  background: radial-gradient(
+    ellipse at 52% 46%,
+    rgb(255 255 248 / 8%),
+    rgb(0 0 0 / 28%)
+  );
+}
+
+[data-rust-artwork="drawing"] {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+[data-rust-artwork="noise"] {
+  z-index: 1;
+  mix-blend-mode: overlay;
+}
+
+[data-rust-artwork="oxide"],
+[data-rust-artwork="oxygen"] {
+  opacity: 0;
+}
+
+[data-rust-artwork="oxide"] {
+  scale: 0.9;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-rust-artwork="oxygen"] {
+  translate: var(--from-x) var(--from-y);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-rust-artwork="oxide"] {
+    transition:
+      opacity 500ms ease-out,
+      scale 500ms ease-out;
+  }
+
+  [data-rust-artwork="oxygen"] {
+    transition:
+      translate 500ms ease-out,
+      opacity 500ms ease-out;
+  }
+
+  [data-welcome-card]:hover
+    :is([data-rust-artwork="oxide"], [data-rust-artwork="oxygen"]) {
+    opacity: 1;
+  }
+
+  [data-welcome-card]:hover [data-rust-artwork="oxide"] {
+    scale: 1.1;
+  }
+
+  [data-welcome-card]:hover [data-rust-artwork="oxygen"] {
+    translate: 0 0;
+  }
+}

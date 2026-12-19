@@ -1,0 +1,89 @@
+# Social
+
+Social is a self-hosted social publishing project. This build provides
+the web shell and optional sign-in. Publishing is not available yet.
+
+## Local setup
+
+Use Rust from `rust-toolchain.toml`, Node.js and pnpm from `package.json`,
+Vite Plus, and a local PostgreSQL database.
+
+1. Copy `.env.example` to `.env`. Set `DATABASE_URL` to your local database.
+2. Run `vp install --frozen-lockfile` and `pnpm exec lefthook install`.
+3. Run `cargo run -- key:generate` to set a local app key.
+4. Run `cargo run -- migrate` against the local database.
+5. Run `vp run dev`. Open <http://localhost:8000>. To use a different
+   port, set `APP_PORT` in `.env`.
+
+## Sign-in
+
+`AUTH_MODE=off` does not require sign-in. Use this mode only on a trusted
+network.
+
+To require sign-in for the account page, set `AUTH_MODE=true` and configure
+`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTID` and
+`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTSECRET` in the server environment. The
+Accounts registration must allow the exact value of
+`TINYAUTH_OIDC_REDIRECTURI`, such as `http://localhost:8000/auth/callback`.
+Do not commit client credentials.
+
+## Local Docker Compose
+
+Use a separate `.env` with `APP_ENV=local`, a new `APP_KEY`, and a unique
+`POSTGRES_PASSWORD` from `openssl rand -hex 32`. Compose sets `DATABASE_URL`
+for its own database. Check the project and database before migration.
+
+```sh
+docker compose build app
+docker compose up -d --wait db
+docker compose run --rm --no-deps app migrate
+docker compose up -d --wait app
+```
+
+Open `APP_URL`. Only the HTTP port binds to host loopback. Check `/up`
+for liveness and `/ready` for database access. Run `docker compose down` to
+stop the services and keep the database volume.
+
+## Production assets
+
+Run `vp run build:ssr` to build the browser and SSR assets. Run `vp run ssr`
+alongside Laravel on the same host. The SSR listener binds to loopback. Do not
+publish its port. Use the Laravel origin for the site and its assets.
+
+Set `APP_URL` to the public HTTPS URL, set `APP_DEBUG=false`, and use
+`AUTH_MODE=true` if the site requires sign-in. Set rate limits at the edge.
+If you use a reverse proxy, pass the client IP and trust only the proxy
+addresses in `src/app.rs`. If you run more than one instance, use a shared
+cache for the application rate limits. Enable HSTS with `includeSubDomains`
+at the edge only after you verify HTTPS on the host and its subdomains.
+
+## Analytics
+
+Analytics is off by default. Set `PUBLIC_ANALYTICS_ENABLED=true` and set
+`PUBLIC_ANALYTICS_PRIVACY_URL` to an HTTPS privacy notice for both the asset
+build and the server. For Google Analytics 4, set `PUBLIC_GA_MEASUREMENT_ID`
+and the server-only `GA_MEASUREMENT_PROTOCOL_SECRET`. For Umami Cloud, set
+`PUBLIC_UMAMI_WEBSITE_ID` and
+`PUBLIC_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js`. Rebuild assets
+with `vp run build:ssr` after public settings change. Other Umami origins are
+not supported.
+
+Visitors can accept, reject, or withdraw consent. Social sends only the welcome
+page view to its own server, which relays it to configured providers. Social does
+not send page URLs, query strings, or referrers from the browser. The server
+uses a session-scoped identifier for Google Analytics. Configure provider
+privacy settings and disclose this processing in the privacy notice.
+
+## Checks
+
+Run `vp run check`, `vp run types:check`, and
+`pnpm exec react-doctor . --scope full --verbose`. Run `cargo fmt -- --check`
+and `cargo clippy --all-targets --locked -- -D warnings` for Rust.
+
+Git hooks check staged files for commits and committed files for pushes to
+`origin`. Run React Doctor in a clean checkout before Cargo creates build
+artifacts. Use a disposable test database for HTTP tests.
+
+## License
+
+[AGPL-3.0-only](LICENSE). The Laravel starter retains its [MIT notice](LICENSE.md).

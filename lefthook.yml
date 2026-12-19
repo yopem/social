@@ -1,0 +1,9 @@
+pre-commit:
+  commands:
+    snapshot:
+      run: bash scripts/git-hooks.sh pre-commit
+pre-push:
+  commands:
+    snapshot:
+      run: bash scripts/git-hooks.sh pre-push {1} {2}
+      use_stdin: true
