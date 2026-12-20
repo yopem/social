@@ -9,6 +9,13 @@ import { Box } from "@/components/ui/box"
 import { Button } from "@/components/ui/button"
 import { Heading } from "@/components/ui/heading"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Stack } from "@/components/ui/stack"
 import { Text } from "@/components/ui/text"
 import { Textarea } from "@/components/ui/textarea"
@@ -372,6 +379,11 @@ export function PasteFollowUps({
   onAppend: (replies: string[]) => void
 }) {
   const [text, setText] = useState("")
+
+  const [target, setTarget] = useState<
+    "paragraphs" | "x" | "bluesky" | "threads"
+  >("paragraphs")
+
   const [error, setError] = useState("")
   const [status, setStatus] = useState("")
 
@@ -383,10 +395,27 @@ export function PasteFollowUps({
     },
   )
 
+  const changeTarget = useEventCallback((value: string | null) => {
+    if (
+      value === "paragraphs" ||
+      value === "x" ||
+      value === "bluesky" ||
+      value === "threads"
+    ) {
+      setTarget(value)
+      setError("")
+      setStatus("")
+    }
+  })
+
   const add = useEventCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const batch = splitFollowUps(text, available)
+    const batch = splitFollowUps(
+      text,
+      available,
+      target === "paragraphs" ? undefined : target,
+    )
 
     if (batch.error !== undefined) {
       setError(batch.error)
@@ -407,9 +436,29 @@ export function PasteFollowUps({
       <Stack>
         <Label htmlFor="follow-up-paste">Paste multiple follow-ups</Label>
         <Text id="follow-up-paste-help" tone="muted">
-          Leave a blank line between follow-ups. Review the list before you
-          save.
+          Leave a blank line between follow-ups. Optional target splitting uses
+          estimates, not a publishing check. Review the list before you save.
         </Text>
+        <Label htmlFor="follow-up-split-target">Split option</Label>
+        <Select value={target} onValueChange={changeTarget} disabled={disabled}>
+          <SelectTrigger id="follow-up-split-target">
+            <SelectValue>
+              {target === "paragraphs"
+                ? "Blank lines only"
+                : target === "x"
+                  ? "X standard estimate"
+                  : target === "bluesky"
+                    ? "Bluesky estimate"
+                    : "Threads estimate"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            <SelectItem value="paragraphs">Blank lines only</SelectItem>
+            <SelectItem value="x">X standard estimate</SelectItem>
+            <SelectItem value="bluesky">Bluesky estimate</SelectItem>
+            <SelectItem value="threads">Threads estimate</SelectItem>
+          </SelectPopup>
+        </Select>
         <Textarea
           id="follow-up-paste"
           value={text}
