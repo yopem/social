@@ -2,11 +2,22 @@ import type { ChangeEvent, FormEvent } from "react"
 
 import { Head, Link, useForm } from "@inertiajs/react"
 import * as stylex from "@stylexjs/stylex"
-import { useId, useRef } from "react"
+import { useId, useRef, useState } from "react"
 
 import { StandalonePage, standaloneStyles } from "@/components/standalone-page"
 import { Box } from "@/components/ui/box"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Heading } from "@/components/ui/heading"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -121,7 +132,179 @@ export function WorkspaceForm({ workspace }: { workspace?: Workspace }) {
   )
 }
 
+export function WorkspaceLifecycle({
+  workspace,
+  hasActiveWorkspace,
+}: {
+  workspace: Workspace
+  hasActiveWorkspace: boolean
+}) {
+  const id = useId()
+  const nameRef = useRef<HTMLInputElement>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const form = useForm({ name: "" })
+  const url = `/workspaces/${encodeURIComponent(workspace.id)}`
+
+  const trash = useEventCallback(() =>
+    form.post(`${url}/trash`, { preserveScroll: true }),
+  )
+
+  const restore = useEventCallback(() =>
+    form.post(`${url}/restore`, { preserveScroll: true }),
+  )
+
+  const changeName = useEventCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      form.setData("name", event.target.value)
+    },
+  )
+
+  const changeOpen = useEventCallback((open: boolean) => {
+    if (form.processing) return
+    setConfirmOpen(open)
+
+    if (!open) {
+      form.reset()
+      form.clearErrors()
+    }
+  })
+
+  const destroy = useEventCallback((event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    form.delete(url, {
+      preserveScroll: true,
+      onError: (errors: Record<string, string>) => {
+        if (errors.name) nameRef.current?.focus()
+      },
+      onSuccess: () => setConfirmOpen(false),
+    })
+  })
+
+  return (
+    <>
+      {workspace.status === "active" ? (
+        <>
+          <Text tone="muted">Moving to trash hides public links.</Text>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={trash}
+            disabled={form.processing}
+          >
+            Move to trash
+          </Button>
+        </>
+      ) : workspace.status === "in_trash" ? (
+        <>
+          <Text tone="muted">
+            Restoring this workspace re-enables its public links.
+          </Text>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={restore}
+            disabled={form.processing}
+          >
+            Restore
+          </Button>
+          {!hasActiveWorkspace ? (
+            <Text tone="muted">
+              Create or restore another workspace before you delete this one
+              permanently.
+            </Text>
+          ) : (
+            <Dialog open={confirmOpen} onOpenChange={changeOpen}>
+              <DialogTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={form.processing}
+                  />
+                }
+              >
+                Delete permanently
+              </DialogTrigger>
+              <DialogPopup>
+                <DialogHeader>
+                  <DialogTitle>
+                    Delete {workspace.name} permanently?
+                  </DialogTitle>
+                  <DialogDescription>
+                    This cannot be undone. This permanently removes the
+                    workspace, all its posts, and their public links.
+                  </DialogDescription>
+                </DialogHeader>
+                <Box render={<form onSubmit={destroy} />}>
+                  <DialogPanel>
+                    <Box render={<div {...stylex.props(styles.field)} />}>
+                      <Label htmlFor={`${id}-delete-name`}>
+                        Type {workspace.name} exactly to confirm
+                      </Label>
+                      <Input
+                        id={`${id}-delete-name`}
+                        ref={nameRef}
+                        name="name"
+                        value={form.data.name}
+                        onChange={changeName}
+                        aria-invalid={Boolean(form.errors.name)}
+                        aria-describedby={
+                          form.errors.name
+                            ? `${id}-delete-name-error`
+                            : undefined
+                        }
+                        required
+                      />
+                      {form.errors.name && (
+                        <Text
+                          id={`${id}-delete-name-error`}
+                          role="alert"
+                          tone="destructive"
+                        >
+                          {form.errors.name}
+                        </Text>
+                      )}
+                    </Box>
+                  </DialogPanel>
+                  <DialogFooter>
+                    <DialogClose
+                      render={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={form.processing}
+                        />
+                      }
+                    >
+                      Cancel
+                    </DialogClose>
+                    <Button
+                      type="submit"
+                      variant="destructive"
+                      disabled={form.processing}
+                      loading={form.processing}
+                    >
+                      Delete permanently
+                    </Button>
+                  </DialogFooter>
+                </Box>
+              </DialogPopup>
+            </Dialog>
+          )}
+        </>
+      ) : null}
+      <output aria-live="polite">
+        {form.processing ? "Updating workspace…" : ""}
+      </output>
+    </>
+  )
+}
+
 export function Workspaces({ workspaces }: Props) {
+  const hasActiveWorkspace = workspaces.some(
+    (workspace) => workspace.status === "active",
+  )
+
   return (
     <>
       <Head title="Workspaces | Social">
@@ -170,7 +353,12 @@ export function Workspaces({ workspaces }: Props) {
                     render={<li {...stylex.props(styles.workspace)} />}
                   >
                     <Heading render={<h3>{workspace.name}</h3>} />
-                    <Text tone="muted">Status: {workspace.status}</Text>
+                    <Text tone="muted">
+                      Status:{" "}
+                      {workspace.status === "in_trash"
+                        ? "In trash"
+                        : workspace.status}
+                    </Text>
                     {workspace.status === "active" && (
                       <Link
                         href={`/workspaces/${encodeURIComponent(workspace.id)}/posts`}
@@ -180,9 +368,15 @@ export function Workspaces({ workspaces }: Props) {
                         Open posts
                       </Link>
                     )}
-                    <WorkspaceForm
-                      key={`${workspace.name}-${workspace.timezone}`}
+                    {workspace.status === "active" && (
+                      <WorkspaceForm
+                        key={`${workspace.name}-${workspace.timezone}`}
+                        workspace={workspace}
+                      />
+                    )}
+                    <WorkspaceLifecycle
                       workspace={workspace}
+                      hasActiveWorkspace={hasActiveWorkspace}
                     />
                   </Box>
                 ))}
