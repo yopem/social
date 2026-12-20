@@ -1,9 +1,49 @@
-# Social
+# Yopem Social
 
-Social is a self-hosted social publishing project. This build provides
-the web shell and optional sign-in. Publishing is not available yet.
+Set up self-hosted workspaces for social publishing. This version supports
+workspace management and optional sign-in. It does not publish posts.
 
-## Local setup
+![Yopem Social preview](./preview.png)
+
+## Features
+
+### Workspaces
+
+Create a workspace for each project and rename it as the project changes.
+
+### Optional sign-in
+
+Run Social on a trusted network or require sign-in through Yopem Accounts.
+
+## Tech Stack
+
+- **Backend**: Laravel for Rust 0.4
+- **Frontend**: Inertia.js v3, React, and TypeScript
+- **UI**: Yopem UI and StyleX
+- **Database**: PostgreSQL
+- **Authentication**: Optional Yopem Accounts sign-in via TinyAuth OIDC
+- **Build tools**: Cargo, Vite Plus, and pnpm
+
+## Prerequisites
+
+### For Local Development
+
+- Git and the Rust toolchain in `rust-toolchain.toml`
+- [Vite Plus](https://viteplus.dev/) and the Node.js and pnpm versions in `package.json`
+- A dedicated PostgreSQL database
+
+### For Docker Setup
+
+- Docker Engine with Docker Compose
+
+## Installation
+
+### Local Development Setup
+
+```sh
+git clone https://github.com/yopem/social.git
+cd social
+```
 
 Use Rust from `rust-toolchain.toml`, Node.js and pnpm from `package.json`,
 Vite Plus, and a local PostgreSQL database.
@@ -15,19 +55,7 @@ Vite Plus, and a local PostgreSQL database.
 5. Run `vp run dev`. Open <http://localhost:8000>. To use a different
    port, set `APP_PORT` in `.env`.
 
-## Sign-in
-
-`AUTH_MODE=off` does not require sign-in. Use this mode only on a trusted
-network.
-
-To require sign-in for the account page, set `AUTH_MODE=true` and configure
-`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTID` and
-`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTSECRET` in the server environment. The
-Accounts registration must allow the exact value of
-`TINYAUTH_OIDC_REDIRECTURI`, such as `http://localhost:8000/auth/callback`.
-Do not commit client credentials.
-
-## Local Docker Compose
+### Docker Setup
 
 Use a separate `.env` with `APP_ENV=local`, a new `APP_KEY`, and a unique
 `POSTGRES_PASSWORD` from `openssl rand -hex 32`. Compose sets `DATABASE_URL`
@@ -49,20 +77,25 @@ After a release, rebuild and replace all three services. Keep `APP_KEY`
 unchanged. Check `docker compose logs worker scheduler` for startup errors.
 The scheduler does not publish posts until publishing tasks are available.
 
-## Production assets
+## Environment Variables
 
-Run `vp run build:ssr` to build the browser and SSR assets. Run `vp run ssr`
-alongside Laravel on the same host. The SSR listener binds to loopback. Do not
-publish its port. Use the Laravel origin for the site and its assets.
+Use `.env.example` as a template. Keep `.env` out of Git. Set `APP_URL`
+to the browser origin, generate `APP_KEY` once, and check `DATABASE_URL`
+before you run migrations.
 
-Set `APP_URL` to the public HTTPS URL, set `APP_DEBUG=false`, and use
-`AUTH_MODE=true` if the site requires sign-in. Set rate limits at the edge.
-If you use a reverse proxy, pass the client IP and trust only the proxy
-addresses in `src/app.rs`. If you run more than one instance, use a shared
-cache for the application rate limits. Enable HSTS with `includeSubDomains`
-at the edge only after you verify HTTPS on the host and its subdomains.
+### Sign in with Accounts
 
-## Analytics
+`AUTH_MODE=off` does not require sign-in. Use this mode only on a trusted
+network.
+
+To require sign-in for the account page, set `AUTH_MODE=true` and configure
+`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTID` and
+`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTSECRET` in the server environment. The
+Accounts registration must allow the exact value of
+`TINYAUTH_OIDC_REDIRECTURI`, such as `http://localhost:8000/auth/callback`.
+Do not commit client credentials.
+
+### Analytics
 
 Analytics is off by default. Set `PUBLIC_ANALYTICS_ENABLED=true` and set
 `PUBLIC_ANALYTICS_PRIVACY_URL` to an HTTPS privacy notice for both the asset
@@ -79,7 +112,35 @@ not send page URLs, query strings, or referrers from the browser. The server
 uses a session-scoped identifier for Google Analytics. Configure provider
 privacy settings and disclose this processing in the privacy notice.
 
-## Checks
+## Usage
+
+Select **Workspaces** on the welcome page. Create a workspace and check
+that it appears in the list.
+
+## Available Commands
+
+| Command | Purpose |
+| --- | --- |
+| `vp run dev` | Start local development servers. |
+| `vp run build:ssr` | Build browser and server assets. |
+| `vp run ssr` | Start the internal rendering server. |
+| `vp run check` | Check formatting and lint rules. |
+| `vp run types:check` | Check TypeScript types. |
+
+### Production assets
+
+Run `vp run build:ssr` to build the browser and SSR assets. Run `vp run ssr`
+alongside Laravel on the same host. The SSR listener binds to loopback. Do not
+publish its port. Use the Laravel origin for the site and its assets.
+
+Set `APP_URL` to the public HTTPS URL, set `APP_DEBUG=false`, and use
+`AUTH_MODE=true` if the site requires sign-in. Set rate limits at the edge.
+If you use a reverse proxy, pass the client IP and trust only the proxy
+addresses in `src/app.rs`. If you run more than one instance, use a shared
+cache for the application rate limits. Enable HSTS with `includeSubDomains`
+at the edge only after you verify HTTPS on the host and its subdomains.
+
+### Checks
 
 Run `vp run check`, `vp run types:check`, and
 `pnpm exec react-doctor . --scope full --verbose`. Run `cargo fmt -- --check`
