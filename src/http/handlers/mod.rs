@@ -1,6 +1,7 @@
 pub mod account;
 pub mod analytics;
 pub mod dashboard;
+pub mod post_checks;
 pub mod post_shares;
 pub mod posting_slots;
 pub mod posts;
