@@ -311,7 +311,14 @@ export function Workspaces({ workspaces, lastWorkspaceId }: Props) {
       <Head title="Workspaces | Social">
         <meta name="robots" content="noindex" />
       </Head>
-      <StandalonePage titleId="page-heading">
+      <StandalonePage
+        titleId="page-heading"
+        actions={
+          <Link href="/settings" {...stylex.props(styles.link)}>
+            Settings
+          </Link>
+        }
+      >
         <Stack>
           <Heading
             render={

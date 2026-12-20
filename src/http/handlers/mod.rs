@@ -12,6 +12,7 @@ pub mod readiness;
 pub mod search;
 pub mod service_worker;
 pub mod session;
+pub mod settings;
 pub mod site_index;
 pub mod welcome;
 pub mod workspaces;

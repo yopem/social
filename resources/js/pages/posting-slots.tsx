@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/select"
 import { Text } from "@/components/ui/text"
 import { useEventCallback } from "@/hooks/use-event-callback"
+import { formatTime, useTimeFormat } from "@/lib/time-preference"
 import { tokens } from "@/styles/tokens.stylex"
 
 interface Workspace {
@@ -228,6 +229,7 @@ export function SlotCard({
   editing: boolean
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const timeFormat = useTimeFormat()
   const form = useForm({ time: "", status: "" })
   const url = `/slots/${encodeURIComponent(slot.id)}`
 
@@ -246,7 +248,7 @@ export function SlotCard({
       <Heading
         render={
           <h3>
-            {weekdays[slot.weekday]} at {slot.time}
+            {weekdays[slot.weekday]} at {formatTime(slot.time, timeFormat)}
           </h3>
         }
       />
@@ -303,8 +305,9 @@ export function SlotCard({
                 <DialogHeader>
                   <DialogTitle>Delete this slot permanently?</DialogTitle>
                   <DialogDescription>
-                    This removes the {weekdays[slot.weekday]} {slot.time} slot.
-                    This cannot be undone.
+                    This removes the {weekdays[slot.weekday]}{" "}
+                    {formatTime(slot.time, timeFormat)} slot. This cannot be
+                    undone.
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

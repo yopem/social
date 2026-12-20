@@ -3,7 +3,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account, analytics, calendar, dashboard, post_checks, post_plans, post_shares, post_threads, posting_slots, posts,
-    search, service_worker, session, site_index, welcome, workspaces,
+    search, service_worker, session, settings, site_index, welcome, workspaces,
 };
 use crate::http::middleware::{require_account, workspace_access};
 
@@ -20,6 +20,7 @@ pub fn routes(route: &mut Router) {
     route.get("/account", account::show).middleware(require_account);
     route.get("/preview/{token}", post_shares::show);
     route.get("/search", search::index).middleware(workspace_access);
+    route.get("/settings", settings::show).middleware(workspace_access);
     route
         .get("/workspaces/{workspace}/calendar", calendar::index)
         .middleware(workspace_access);
