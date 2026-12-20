@@ -1,6 +1,8 @@
+use laravel::db;
 use laravel::inertia::{self, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::validation::{InvalidInput, ValidRequest};
 use nid::Nanoid;
 
 use crate::config::accounts::Accounts;
@@ -14,6 +16,12 @@ pub struct WorkspaceInput {
     pub name: String,
     #[validate(required, max_length(255), timezone)]
     pub timezone: String,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct WorkspaceConfirmation {
+    pub name: Option<String>,
 }
 
 fn owner(session: &Session) -> laravel::Result<String> {
@@ -56,6 +64,82 @@ pub async fn store(session: Session, Valid(input): Valid<WorkspaceInput>) -> lar
         ..input
     })
     .await?;
+    Ok(Redirect::to("/workspaces"))
+}
+
+pub async fn trash(session: Session, Params(id): Params<String>) -> laravel::Result<Redirect> {
+    change_status(session, id, "active", "in_trash").await
+}
+
+pub async fn restore(session: Session, Params(id): Params<String>) -> laravel::Result<Redirect> {
+    change_status(session, id, "in_trash", "active").await
+}
+
+async fn change_status(session: Session, id: String, current: &str, next: &str) -> laravel::Result<Redirect> {
+    let owner = owner(&session)?;
+    let changed = db::query!("UPDATE workspaces SET status = {next}, updated_at = CURRENT_TIMESTAMP WHERE id = {id} AND owner = {owner} AND status = {current}")
+        .update().await?;
+    if changed == 0 {
+        return Err(laravel::abort(404));
+    }
+    Ok(Redirect::to("/workspaces"))
+}
+
+pub async fn destroy(
+    session: Session,
+    Params(id): Params<String>,
+    input: ValidRequest<WorkspaceConfirmation>,
+) -> laravel::Result<Redirect> {
+    let owner = owner(&session)?;
+    // Default input middleware trims strings, so read the submitted name before trimming.
+    let request = input.request();
+    let name = request
+        .content()
+        .and_then(|body| {
+            if request
+                .header("content-type")
+                .is_some_and(|value| value.starts_with("application/json"))
+            {
+                serde_json::from_slice::<serde_json::Value>(body)
+                    .ok()?
+                    .get("name")?
+                    .as_str()
+                    .map(str::to_owned)
+            } else {
+                openidconnect::url::form_urlencoded::parse(body)
+                    .find(|(key, _)| key == "name")
+                    .map(|(_, value)| value.into_owned())
+            }
+        })
+        .filter(|name| !name.contains('\0'));
+    let deleted = if let Some(name) = &name {
+        db::query!(
+            "DELETE FROM workspaces
+             WHERE id = {id} AND owner = {owner} AND status = 'in_trash' AND name = {name}
+             AND EXISTS (
+                 SELECT 1 FROM workspaces AS other
+                 WHERE other.owner = {owner} AND other.id <> {id} AND other.status = 'active'
+                 FOR SHARE
+             )"
+        )
+        .delete()
+        .await?
+    } else {
+        0
+    };
+    if deleted == 0 {
+        let workspace = Workspace::query()
+            .filter(Workspace::id.eq(id) & Workspace::owner.eq(owner) & Workspace::status.eq("in_trash"))
+            .first()
+            .await?;
+        let workspace = workspace.ok_or_else(|| laravel::abort(404))?;
+        let message = if name.as_deref() == Some(workspace.name.as_str()) {
+            "Create or restore another workspace before deleting this one."
+        } else {
+            "Enter the workspace name exactly."
+        };
+        return Err(InvalidInput::new().with("name", message).into());
+    }
     Ok(Redirect::to("/workspaces"))
 }
 

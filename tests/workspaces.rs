@@ -1,4 +1,4 @@
-use app::models::workspace::Workspace;
+use app::models::{post::Post, post_share::PostShare, workspace::Workspace};
 use laravel::testing::prelude::*;
 
 fn auth_off() -> Application {
@@ -73,6 +73,16 @@ async fn guests_cannot_access_workspaces(app: Application) {
         .form([("name", "Studio"), ("timezone", "UTC")])
         .await
         .assert_redirect_to("/auth/login");
+    app.post("/workspaces/missing/trash")
+        .await
+        .assert_redirect_to("/auth/login");
+    app.post("/workspaces/missing/restore")
+        .await
+        .assert_redirect_to("/auth/login");
+    app.delete("/workspaces/missing")
+        .form([("name", "Studio")])
+        .await
+        .assert_redirect_to("/auth/login");
 }
 
 #[laravel::test(app = auth_on)]
@@ -104,5 +114,184 @@ async fn workspaces_are_isolated_by_verified_subject(app: Application) -> larave
         .equals("workspaces.0.name", "Private");
     app.assert_database_has("workspaces", json!({ "id": workspace.id, "name": "Private" }))
         .await;
+    Ok(())
+}
+
+#[laravel::test(app = auth_off)]
+async fn workspace_trash_restore_and_delete_cascade(app: Application) -> laravel::Result<()> {
+    app.post("/workspaces")
+        .form([("name", "Studio"), ("timezone", "UTC")])
+        .await;
+    let workspace = Workspace::query().first().await?.expect("workspace");
+    let url = format!("/workspaces/{}", workspace.id);
+    let posts = format!("{url}/posts");
+    app.post(&posts).form([("body", "Private draft")]).await;
+    let post = Post::query().first().await?.expect("post");
+    let shares = format!("{posts}/{}/shares", post.id);
+    app.post(&shares).await.assert_redirect_to(&shares);
+    let share = PostShare::query().first().await?.expect("share");
+    let preview = format!("/preview/{}", share.id);
+    app.get(&preview).await.assert_ok();
+
+    app.delete(&url)
+        .json(json!({"name": "Studio"}))
+        .await
+        .assert_not_found();
+    app.post(format!("{url}/restore")).await.assert_not_found();
+    app.post(format!("{url}/trash")).await.assert_redirect_to("/workspaces");
+    app.post(format!("{url}/trash")).await.assert_not_found();
+    app.get("/workspaces")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("workspaces.0.id", &workspace.id)
+        .equals("workspaces.0.status", "in_trash");
+    app.get(&posts).await.assert_not_found();
+    app.get(&preview).await.assert_not_found();
+    app.delete(&url)
+        .json(json!({}))
+        .await
+        .assert_status(422)
+        .assert_invalid(&["name"]);
+    app.delete(&url)
+        .json(json!({"name": "studio"}))
+        .await
+        .assert_status(422)
+        .assert_invalid(&["name"]);
+    app.delete(&url)
+        .json(json!({"name": " Studio "}))
+        .await
+        .assert_status(422)
+        .assert_invalid(&["name"]);
+    app.delete(&url)
+        .form([("name", " Studio ")])
+        .await
+        .assert_invalid(&["name"]);
+    app.assert_database_has("workspaces", json!({"id": workspace.id, "status": "in_trash"}))
+        .await;
+    app.post(format!("{url}/restore"))
+        .await
+        .assert_redirect_to("/workspaces");
+    app.get(&preview).await.assert_ok();
+    app.post(format!("{url}/restore")).await.assert_not_found();
+    app.post(format!("{url}/trash")).await.assert_redirect_to("/workspaces");
+    app.delete(&url)
+        .json(json!({"name": "Studio"}))
+        .await
+        .assert_status(422)
+        .assert_json_path(
+            "errors.name",
+            json!(["Create or restore another workspace before deleting this one."]),
+        );
+    app.post("/workspaces")
+        .form([("name", "Another"), ("timezone", "UTC")])
+        .await
+        .assert_redirect_to("/workspaces");
+    let another = Workspace::query()
+        .filter(Workspace::name.eq("Another"))
+        .first()
+        .await?
+        .expect("another workspace");
+    let another_url = format!("/workspaces/{}", another.id);
+    app.post(format!("{another_url}/trash"))
+        .await
+        .assert_redirect_to("/workspaces");
+    app.delete(&url)
+        .json(json!({"name": "Studio"}))
+        .await
+        .assert_status(422)
+        .assert_json_path(
+            "errors.name",
+            json!(["Create or restore another workspace before deleting this one."]),
+        );
+    app.post(format!("{another_url}/restore"))
+        .await
+        .assert_redirect_to("/workspaces");
+    app.delete(&url)
+        .json(json!({"name": "studio"}))
+        .await
+        .assert_status(422)
+        .assert_json_path("errors.name", json!(["Enter the workspace name exactly."]));
+    app.delete(&url)
+        .form([("name", "Studio")])
+        .await
+        .assert_redirect_to("/workspaces");
+    app.assert_database_missing("workspaces", json!({"id": workspace.id}))
+        .await;
+    app.assert_database_missing("posts", json!({"id": post.id})).await;
+    app.assert_database_missing("post_shares", json!({"id": share.id}))
+        .await;
+    app.get(&preview).await.assert_not_found();
+    app.post(format!("{url}/restore")).await.assert_not_found();
+    app.delete(&url)
+        .json(json!({"name": "Studio"}))
+        .await
+        .assert_not_found();
+    app.delete(&url).json(json!({})).await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test(app = auth_on)]
+async fn workspace_lifecycle_is_owner_only(app: Application) -> laravel::Result<()> {
+    let owner = json!({"yopem_subject": "owner"});
+    let other = json!({"yopem_subject": "other"});
+    app.post("/workspaces")
+        .with_session(owner.clone())
+        .form([("name", "Private"), ("timezone", "UTC")])
+        .await;
+    let workspace = Workspace::query().first().await?.expect("workspace");
+    let url = format!("/workspaces/{}", workspace.id);
+    app.post(format!("{url}/trash"))
+        .with_session(other.clone())
+        .await
+        .assert_not_found();
+    app.post(format!("{url}/restore"))
+        .with_session(other.clone())
+        .await
+        .assert_not_found();
+    app.delete(&url)
+        .with_session(other.clone())
+        .json(json!({"name": "Private"}))
+        .await
+        .assert_not_found();
+    app.post(format!("{url}/trash"))
+        .with_session(owner.clone())
+        .await
+        .assert_redirect_to("/workspaces");
+    app.post(format!("{url}/restore"))
+        .with_session(other.clone())
+        .await
+        .assert_not_found();
+    app.delete(&url)
+        .with_session(other.clone())
+        .json(json!({"name": "wrong"}))
+        .await
+        .assert_not_found();
+    app.post("/workspaces")
+        .with_session(other)
+        .form([("name", "Other workspace"), ("timezone", "UTC")])
+        .await
+        .assert_redirect_to("/workspaces");
+    app.delete(&url)
+        .with_session(owner.clone())
+        .json(json!({"name": "Private"}))
+        .await
+        .assert_status(422)
+        .assert_json_path(
+            "errors.name",
+            json!(["Create or restore another workspace before deleting this one."]),
+        );
+    app.delete(&url)
+        .with_session(owner.clone())
+        .json(json!({"name": "wrong"}))
+        .await
+        .assert_status(422)
+        .assert_json_path("errors.name", json!(["Enter the workspace name exactly."]));
+    app.assert_database_has("workspaces", json!({"id": workspace.id, "status": "in_trash"}))
+        .await;
+    app.post(format!("{url}/restore"))
+        .with_session(owner)
+        .await
+        .assert_redirect_to("/workspaces");
     Ok(())
 }

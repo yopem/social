@@ -26,6 +26,15 @@ pub fn routes(route: &mut Router) {
         .patch("/workspaces/{id}", workspaces::update)
         .middleware(workspace_access);
     route
+        .post("/workspaces/{id}/trash", workspaces::trash)
+        .middleware(workspace_access);
+    route
+        .post("/workspaces/{id}/restore", workspaces::restore)
+        .middleware(workspace_access);
+    route
+        .delete("/workspaces/{id}", workspaces::destroy)
+        .middleware(workspace_access);
+    route
         .prefix("/workspaces/{workspace}")
         .middleware(workspace_access)
         .group(|route| {
