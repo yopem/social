@@ -88,6 +88,14 @@ Use `.env.example` as a template. Keep `.env` out of Git. Set `APP_URL`
 to the browser origin, generate `APP_KEY` once, and check `DATABASE_URL`
 before you run migrations.
 
+### Preview link logs
+
+A preview token gives access to draft text. Keep Laravel request logs off with
+`LOG_LEVEL=info,laravel::request=off`. Apply this setting to existing `.env`
+files too. Before you enable preview sharing, remove the token from URLs in
+proxy access logs and request traces. For `/preview/*`, record the route as
+`/preview/{token}` or omit the URL. Check your logs with a test link.
+
 ### Sign in with Accounts
 
 `AUTH_MODE=off` does not require sign-in. Use this mode only on a trusted
