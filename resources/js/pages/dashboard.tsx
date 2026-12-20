@@ -1,12 +1,13 @@
 import type { ChangeEvent } from "react"
 
-import { Head, Link } from "@inertiajs/react"
+import { Form, Head, Link } from "@inertiajs/react"
 import * as stylex from "@stylexjs/stylex"
 import { useId, useState } from "react"
 
 import { StandalonePage, standaloneStyles } from "@/components/standalone-page"
 import { Badge } from "@/components/ui/badge"
 import { Box } from "@/components/ui/box"
+import { Button } from "@/components/ui/button"
 import { Heading } from "@/components/ui/heading"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -35,6 +36,12 @@ interface Props {
   recentPosts: Post[]
   draftCount: number
   trashCount: number
+  onboarding: {
+    workspace: boolean
+    draft: boolean
+    slot: boolean
+    dismissed: boolean
+  }
 }
 
 export function Dashboard({
@@ -43,6 +50,7 @@ export function Dashboard({
   recentPosts,
   draftCount,
   trashCount,
+  onboarding,
 }: Props) {
   const searchId = useId()
   const [search, setSearch] = useState("")
@@ -85,9 +93,22 @@ export function Dashboard({
               />
               <Text tone="muted">Timezone: {workspace.timezone}</Text>
             </Box>
-            <Link href="/workspaces" {...stylex.props(styles.link)}>
-              Manage workspaces
-            </Link>
+            <Box render={<nav aria-label="Dashboard navigation" />}>
+              <Stack>
+                <Link href="/workspaces" {...stylex.props(styles.link)}>
+                  Manage workspaces
+                </Link>
+                <Link href="/search" {...stylex.props(styles.link)}>
+                  Search
+                </Link>
+                <Link
+                  href={`/workspaces/${encodeURIComponent(workspace.id)}/calendar`}
+                  {...stylex.props(styles.link)}
+                >
+                  Calendar
+                </Link>
+              </Stack>
+            </Box>
           </Box>
 
           <Box render={<div {...stylex.props(styles.summary)} />}>
@@ -118,35 +139,61 @@ export function Dashboard({
               />
             }
           >
-            <Heading render={<h2 id="setup">Setup</h2>} />
-            <Box render={<ul {...stylex.props(styles.list)} />}>
-              <Box render={<li />}>
-                <Text>
-                  Workspace:{" "}
-                  {workspace.status === "active" ? "Active" : workspace.status}
-                </Text>
+            <Heading render={<h2 id="setup">Setup checklist</h2>} />
+            {!onboarding.dismissed && (
+              <Box render={<ul {...stylex.props(styles.list)} />}>
+                <Box render={<li />}>
+                  <Text>
+                    Workspace:{" "}
+                    {onboarding.workspace ? "Complete" : "Incomplete"}
+                  </Text>
+                </Box>
+                <Box render={<li />}>
+                  <Text>
+                    Draft: {onboarding.draft ? "Complete" : "Incomplete"}
+                    {" · "}
+                    <Link href={postsPath} {...stylex.props(styles.link)}>
+                      {onboarding.draft
+                        ? "View drafts"
+                        : "Create your first draft"}
+                    </Link>
+                  </Text>
+                </Box>
+                <Box render={<li />}>
+                  <Text>
+                    Weekly posting slot:{" "}
+                    {onboarding.slot ? "Complete" : "Incomplete"}
+                    {" · "}
+                    <Link
+                      href={`/workspaces/${encodeURIComponent(workspace.id)}/slots`}
+                      {...stylex.props(styles.link)}
+                    >
+                      Manage weekly posting slots
+                    </Link>
+                  </Text>
+                </Box>
               </Box>
-              <Box render={<li />}>
-                <Text>
-                  {draftCount > 0 ? "Draft ready" : "No drafts yet"}
-                  {" · "}
-                  <Link href={postsPath} {...stylex.props(styles.link)}>
-                    {draftCount > 0 ? "View drafts" : "Create your first draft"}
-                  </Link>
-                </Text>
-              </Box>
-              <Box render={<li />}>
-                <Link
-                  href={`/workspaces/${encodeURIComponent(workspace.id)}/slots`}
-                  {...stylex.props(styles.link)}
-                >
-                  Manage weekly posting slots
-                </Link>
-              </Box>
-              <Box render={<li />}>
-                <Text>Publishing connection: Not available yet</Text>
-              </Box>
-            </Box>
+            )}
+            <Form
+              action={`/workspaces/${encodeURIComponent(workspace.id)}/onboarding`}
+              method="post"
+            >
+              {({ processing, errors }) => (
+                <>
+                  <input
+                    type="hidden"
+                    name="state"
+                    value={onboarding.dismissed ? "open" : "dismissed"}
+                  />
+                  <Button type="submit" disabled={processing}>
+                    {onboarding.dismissed
+                      ? "Reopen checklist"
+                      : "Dismiss checklist"}
+                  </Button>
+                  {errors.state && <Text role="alert">{errors.state}</Text>}
+                </>
+              )}
+            </Form>
           </Box>
 
           <Box render={<div {...stylex.props(styles.search)} />}>

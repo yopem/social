@@ -178,3 +178,142 @@ async fn dashboard_requires_access_and_only_lists_active_owned_workspaces(app: A
         );
     Ok(())
 }
+
+#[laravel::test(app = auth_off)]
+async fn checklist_tracks_current_workspace_drafts_and_active_slots(app: Application) -> laravel::Result<()> {
+    app.post("/workspaces")
+        .form([("name", "Studio"), ("timezone", "UTC")])
+        .await;
+    app.post("/workspaces")
+        .form([("name", "Other"), ("timezone", "UTC")])
+        .await;
+    let workspace = Workspace::query()
+        .filter(Workspace::name.eq("Studio"))
+        .first()
+        .await?
+        .expect("workspace");
+    let other = Workspace::query()
+        .filter(Workspace::name.eq("Other"))
+        .first()
+        .await?
+        .expect("other");
+    let page = format!("/workspaces/{}", workspace.id);
+    app.post(format!("/workspaces/{}/posts", other.id))
+        .form([("body", "other")])
+        .await;
+    app.post(format!("/workspaces/{}/slots", other.id))
+        .form([("weekday", "1"), ("time", "09:00"), ("status", "active")])
+        .await;
+    app.post(format!("{page}/slots"))
+        .form([("weekday", "2"), ("time", "09:00"), ("status", "draft")])
+        .await;
+    app.get(&page)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("onboarding.dismissed", false)
+        .equals("onboarding.workspace", true)
+        .equals("onboarding.draft", false)
+        .equals("onboarding.slot", false);
+    app.post(format!("{page}/posts")).form([("body", "first")]).await;
+    app.post(format!("{page}/slots"))
+        .form([("weekday", "3"), ("time", "10:00"), ("status", "active")])
+        .await;
+    app.get(&page)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("onboarding.draft", true)
+        .equals("onboarding.slot", true);
+    let post = Post::query()
+        .filter(Post::workspace_id.eq(workspace.id.clone()))
+        .first()
+        .await?
+        .expect("post");
+    app.post(format!("{page}/posts/{}/trash", post.id))
+        .form([("revision", "1")])
+        .await;
+    let slot = app::models::posting_slot::PostingSlot::query()
+        .filter(
+            app::models::posting_slot::PostingSlot::workspace_id.eq(workspace.id.clone())
+                & app::models::posting_slot::PostingSlot::status.eq("active"),
+        )
+        .first()
+        .await?
+        .expect("slot");
+    app.post(format!("/slots/{}/trash", slot.id)).await;
+    app.get(&page)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("onboarding.draft", false)
+        .equals("onboarding.slot", false);
+    Ok(())
+}
+
+#[laravel::test(app = auth_on)]
+async fn checklist_dismissal_is_persistent_scoped_and_owner_only(app: Application) -> laravel::Result<()> {
+    let owner = json!({"yopem_subject": "owner"});
+    let other = json!({"yopem_subject": "other"});
+    for name in ["Studio", "Second"] {
+        app.post("/workspaces")
+            .with_session(owner.clone())
+            .form([("name", name), ("timezone", "UTC")])
+            .await;
+    }
+    let workspace = Workspace::query()
+        .filter(Workspace::name.eq("Studio"))
+        .first()
+        .await?
+        .expect("workspace");
+    let second = Workspace::query()
+        .filter(Workspace::name.eq("Second"))
+        .first()
+        .await?
+        .expect("workspace");
+    let page = format!("/workspaces/{}", workspace.id);
+    let action = format!("{page}/onboarding");
+    app.post(&action)
+        .form([("state", "dismissed")])
+        .await
+        .assert_redirect_to("/auth/login");
+    app.post(&action)
+        .with_session(other)
+        .form([("state", "dismissed")])
+        .await
+        .assert_not_found();
+    app.post(&action)
+        .with_session(owner.clone())
+        .json(json!({"state": "invalid"}))
+        .await
+        .assert_status(422);
+    app.post(&action)
+        .with_session(owner.clone())
+        .form([("state", "dismissed")])
+        .await
+        .assert_redirect_to(&page);
+    app.get(&page)
+        .with_session(owner.clone())
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("onboarding.dismissed", true);
+    app.get(format!("/workspaces/{}", second.id))
+        .with_session(owner.clone())
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("onboarding.dismissed", false);
+    app.post(&action)
+        .with_session(owner.clone())
+        .form([("state", "open")])
+        .await
+        .assert_redirect_to(&page);
+    app.get(&page)
+        .with_session(owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("onboarding.dismissed", false);
+    Ok(())
+}

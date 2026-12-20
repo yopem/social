@@ -23,6 +23,9 @@ pub fn routes(route: &mut Router) {
     route
         .get("/workspaces/{workspace}/calendar", calendar::index)
         .middleware(workspace_access);
+    route
+        .post("/workspaces/{workspace}/onboarding", dashboard::onboarding)
+        .middleware(workspace_access);
     route.get("/workspaces", workspaces::index).middleware(workspace_access);
     route
         .get("/workspaces/{workspace}", dashboard::show)
