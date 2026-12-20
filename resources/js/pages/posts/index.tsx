@@ -1,6 +1,6 @@
 import type { ChangeEvent, FormEvent } from "react"
 
-import { Head, Link, router, useForm, usePage } from "@inertiajs/react"
+import { Head, Link, router, useForm } from "@inertiajs/react"
 import * as stylex from "@stylexjs/stylex"
 import {
   ArrowLeftIcon,
@@ -57,6 +57,10 @@ interface Props {
   workspace: Workspace
   posts: Post[]
   createdPostId: string | null
+  statusFilter: "all" | Post["status"]
+  planDate: string | null
+  draftCount: number
+  trashCount: number
 }
 
 export function RevisionConflict({
@@ -186,11 +190,13 @@ export function SaveStatus({
 }) {
   return (
     <>
-      {state.status === "error" && !state.errors.body && (
-        <Text role="alert" tone="destructive">
-          Could not save this draft. Change the text and try again.
-        </Text>
-      )}
+      {state.status === "error" &&
+        !state.errors.body &&
+        !state.errors.planDate && (
+          <Text role="alert" tone="destructive">
+            Could not save this draft. Change the text and try again.
+          </Text>
+        )}
       {state.status === "uncertain" && (
         <Text role="alert" tone="destructive">
           The save result is unknown. Copy your text and check the draft list
@@ -216,11 +222,13 @@ export function Editor({
   path,
   post,
   posts,
+  planDate,
   onClose,
 }: {
   path: string
   post?: Post
   posts: Post[]
+  planDate: string | null
   onClose: () => void
 }) {
   const id = useId()
@@ -237,7 +245,10 @@ export function Editor({
       request.id ? `${path}/${encodeURIComponent(request.id)}` : path,
       {
         method: request.id ? "patch" : "post",
-        data: request.data,
+        data:
+          !request.id && planDate
+            ? { ...request.data, planDate }
+            : request.data,
         preserveState: true,
         preserveScroll: true,
         async: true,
@@ -369,7 +380,14 @@ export function Editor({
               <h2 id={`${id}-title`}>{post ? "Edit draft" : "New draft"}</h2>
             }
           />
-          <Text tone="muted">Write now, refine whenever you’re ready.</Text>
+          {planDate ? (
+            <Text tone="muted">
+              Plan for <time dateTime={planDate}>{planDate}</time>. Saving does
+              not schedule or publish this draft.
+            </Text>
+          ) : (
+            <Text tone="muted">Write now, refine whenever you’re ready.</Text>
+          )}
         </Box>
         <Button
           type="button"
@@ -411,6 +429,11 @@ export function Editor({
             Save and close
           </Button>
         </Box>
+        {state.errors.planDate && (
+          <Text role="alert" tone="destructive">
+            {state.errors.planDate}
+          </Text>
+        )}
         {state.errors.body && (
           <Text id={`${id}-error`} role="alert" tone="destructive">
             {state.errors.body}
@@ -723,24 +746,20 @@ export function DraftList({
   path: string
   editPost: (post: Post) => void
 }) {
-  const visible = posts.filter(
-    (post) => post.status === (filter === "trash" ? "in_trash" : "draft"),
-  )
+  const trashOnly = filter === "in_trash"
 
-  return visible.length === 0 ? (
+  return posts.length === 0 ? (
     <Box render={<div {...stylex.props(styles.empty)} />}>
       <FileTextIcon aria-hidden="true" size={28} />
       <Heading
-        render={
-          <h2>{filter === "draft" ? "No drafts yet" : "Trash is empty"}</h2>
-        }
+        render={<h2>{trashOnly ? "Trash is empty" : "No drafts yet"}</h2>}
       />
       <Text tone="muted">
-        {filter === "draft"
-          ? "Start with an idea and save it here for later."
-          : "Drafts you move to trash will appear here."}
+        {trashOnly
+          ? "Drafts you move to trash will appear here."
+          : "Start with an idea and save it here for later."}
       </Text>
-      {filter === "draft" && editor === null && (
+      {!trashOnly && editor === null && (
         <Button type="button" variant="outline" onClick={newDraft}>
           <PlusIcon aria-hidden="true" /> Create a draft
         </Button>
@@ -748,7 +767,7 @@ export function DraftList({
     </Box>
   ) : (
     <Box render={<ul {...stylex.props(styles.list)} />}>
-      {visible.map((post) => (
+      {posts.map((post) => (
         <PostCard
           key={`${post.id}-${post.revision}`}
           path={path}
@@ -761,22 +780,35 @@ export function DraftList({
   )
 }
 
-export function PostsIndex({ workspace, posts }: Props) {
+export function PostsIndex({
+  workspace,
+  posts,
+  planDate,
+  statusFilter,
+  draftCount,
+  trashCount,
+}: Props) {
   const path = `/workspaces/${encodeURIComponent(workspace.id)}/posts`
-  const page = usePage()
 
-  const filter =
-    new URL(page.url, "http://localhost").searchParams.get("filter") === "trash"
-      ? "trash"
-      : "draft"
+  const [editor, setEditor] = useState<Post | "new" | null>(
+    planDate ? "new" : null,
+  )
 
-  const [editor, setEditor] = useState<Post | "new" | null>(null)
   const newDraft = useEventCallback(() => setEditor("new"))
-  const closeEditor = useEventCallback(() => setEditor(null))
+
+  const closeEditor = useEventCallback(() => {
+    setEditor(null)
+
+    if (planDate) {
+      const url =
+        statusFilter === "all" ? path : `${path}?status=${statusFilter}`
+
+      router.get(url, {}, { replace: true, preserveScroll: true })
+    }
+  })
+
   const editPost = useEventCallback((post: Post) => setEditor(post))
 
-  const drafts = posts.filter((post) => post.status === "draft").length
-  const trash = posts.length - drafts
   const selected = editor === "new" ? undefined : (editor ?? undefined)
 
   return (
@@ -813,6 +845,7 @@ export function PostsIndex({ workspace, posts }: Props) {
               path={path}
               post={selected}
               posts={posts}
+              planDate={selected ? null : planDate}
               onClose={closeEditor}
             />
           )}
@@ -821,34 +854,28 @@ export function PostsIndex({ workspace, posts }: Props) {
               <nav {...stylex.props(styles.filters)} aria-label="Post status" />
             }
           >
-            <Link
-              href={path}
-              preserveState
-              preserveScroll
-              aria-current={filter === "draft" ? "page" : undefined}
-              {...stylex.props(
-                styles.filter,
-                filter === "draft" && styles.activeFilter,
-              )}
-            >
-              Drafts <Box render={<span />}>{drafts}</Box>
-            </Link>
-            <Link
-              href={`${path}?filter=trash`}
-              preserveState
-              preserveScroll
-              aria-current={filter === "trash" ? "page" : undefined}
-              {...stylex.props(
-                styles.filter,
-                filter === "trash" && styles.activeFilter,
-              )}
-            >
-              Trash <Box render={<span />}>{trash}</Box>
-            </Link>
+            {[
+              { status: "all", label: "All", count: draftCount + trashCount },
+              { status: "draft", label: "Drafts", count: draftCount },
+              { status: "in_trash", label: "Trash", count: trashCount },
+            ].map(({ status, label, count }) => (
+              <Link
+                key={status}
+                href={status === "all" ? path : `${path}?status=${status}`}
+                preserveScroll
+                aria-current={statusFilter === status ? "page" : undefined}
+                {...stylex.props(
+                  styles.filter,
+                  statusFilter === status && styles.activeFilter,
+                )}
+              >
+                {label} <Box render={<span />}>{count}</Box>
+              </Link>
+            ))}
           </Box>
           <DraftList
             posts={posts}
-            filter={filter}
+            filter={statusFilter}
             editor={editor}
             newDraft={newDraft}
             path={path}

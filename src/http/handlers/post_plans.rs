@@ -23,7 +23,7 @@ pub async fn update(
     let body: serde_json::Value = serde_json::from_slice(body).map_err(|_| invalid_date())?;
     let date = match body.get("date") {
         Some(serde_json::Value::Null) => None,
-        Some(serde_json::Value::String(date)) => Some(parse_date(date)?),
+        Some(serde_json::Value::String(date)) => Some(parse_date(date).ok_or_else(invalid_date)?),
         _ => return Err(invalid_date()),
     };
     let workspace_id = &workspace.id;
@@ -34,12 +34,9 @@ pub async fn update(
     Ok(Redirect::to(format!("/workspaces/{workspace_id}/posts")))
 }
 
-fn parse_date(value: &str) -> laravel::Result<Date> {
-    let date: Date = value.parse().map_err(|_| invalid_date())?;
-    if date.year() < 1 || date.to_string() != value {
-        return Err(invalid_date());
-    }
-    Ok(date)
+pub(super) fn parse_date(value: &str) -> Option<Date> {
+    let date: Date = value.parse().ok()?;
+    (date.year() >= 1 && date.to_string() == value).then_some(date)
 }
 
 fn invalid_date() -> laravel::Error {

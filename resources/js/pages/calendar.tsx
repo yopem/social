@@ -70,7 +70,8 @@ export function Calendar(props: Props) {
               Recurring weekly slots in {workspace.timezone}.
             </Text>
             <Text tone="muted">
-              Planned drafts and posting slots do not send or schedule posts.
+              Select a date to start a draft. This does not schedule or publish
+              a post.
             </Text>
             {hasMorePlannedDrafts && (
               <Text tone="muted">
@@ -109,10 +110,16 @@ export function Calendar(props: Props) {
             {days.map((day, index) => (
               <Box key={day.date} render={<li {...stylex.props(styles.day)} />}>
                 <Text variant="label">
-                  <time dateTime={day.date}>
-                    {weekdays[(firstWeekday + index) % 7]}{" "}
-                    {weekly ? day.date : Number(day.date.slice(-2))}
-                  </time>
+                  <Link
+                    href={`${base}/posts?planDate=${encodeURIComponent(day.date)}`}
+                    aria-label={`${weekdays[(firstWeekday + index) % 7]} ${weekly ? day.date : Number(day.date.slice(-2))} — open draft editor`}
+                    {...stylex.props(styles.link)}
+                  >
+                    <time dateTime={day.date}>
+                      {weekdays[(firstWeekday + index) % 7]}{" "}
+                      {weekly ? day.date : Number(day.date.slice(-2))}
+                    </time>
+                  </Link>
                 </Text>
                 {day.times.map((time) => (
                   <Text key={time} size="small">
