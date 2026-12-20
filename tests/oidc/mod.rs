@@ -16,6 +16,7 @@ use openidconnect::{
 
 const CALLBACK: &str = "https://social.test/auth/callback";
 const CLIENT_ID: &str = "social-test";
+const CLIENT_SECRET: &str = "oidc-test";
 
 static SERVER: OnceLock<std::net::SocketAddr> = OnceLock::new();
 
@@ -32,7 +33,7 @@ fn application() -> Application {
             ("APP_URL", "https://social.test"),
             ("AUTH_MODE", "true"),
             ("TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTID", CLIENT_ID),
-            ("TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTSECRET", "oidc-test"),
+            ("TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTSECRET", CLIENT_SECRET),
             ("TINYAUTH_OIDC_REDIRECTURI", CALLBACK),
         ])
         .create()
@@ -45,9 +46,18 @@ async fn local_oidc_login(app: Application) {
     let start = app.get("/auth/login").await;
     let params = authorization(&start);
     let callback = format!("/auth/callback?code=valid&state={}", params["state"]);
+    let token_request = reqwest::Client::new()
+        .post(format!("{ISSUER}/api/oidc/token"))
+        .basic_auth(CLIENT_ID, Some(CLIENT_SECRET))
+        .build()
+        .unwrap();
+    let expected_authorization = token_request.headers()[reqwest::header::AUTHORIZATION]
+        .to_str()
+        .unwrap()
+        .to_owned();
     let server = std::thread::spawn(move || {
         for stream in listener.incoming().take(3) {
-            serve(stream.unwrap(), ISSUER, &params);
+            serve(stream.unwrap(), ISSUER, &params, &expected_authorization);
         }
     });
     let signed_in = app.get(&callback).with_cookies_from(&start).await;
@@ -94,7 +104,7 @@ fn authorization(response: &TestResponse) -> HashMap<String, String> {
     params
 }
 
-fn serve(mut stream: TcpStream, issuer: &str, params: &HashMap<String, String>) {
+fn serve(mut stream: TcpStream, issuer: &str, params: &HashMap<String, String>, expected_authorization: &str) {
     let mut request = BufReader::new(&mut stream);
     let mut line = String::new();
     request.read_line(&mut line).unwrap();
@@ -112,7 +122,7 @@ fn serve(mut stream: TcpStream, issuer: &str, params: &HashMap<String, String>) 
             length = value.trim().parse::<usize>().unwrap();
         }
         if name.eq_ignore_ascii_case("authorization") {
-            confidential = value.trim() == "Basic c3RhcnRlci10ZXN0Om9pZGMtdGVzdA==";
+            confidential = value.trim() == expected_authorization;
         }
     }
     let mut body = vec![0; length];
