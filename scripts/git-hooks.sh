@@ -11,8 +11,34 @@ report_files() {
   done
 }
 
+check_step() {
+  local label=$1 started=$SECONDS status=0
+  shift
+  printf 'Checking: %s\n' "$label"
+  "$@" || status=$?
+  printf '%s: %ss (exit %s)\n' "$label" "$((SECONDS - started))" "$status"
+  return "$status"
+}
+
+install_frontend() {
+  local cache=$1 key=$2 receipt=$3
+  if [[ -n $key && ! -e node_modules && ! -L node_modules ]]; then
+    if [[ -d $cache/node_modules && -f $cache/key && $(< "$cache/key") == "$key" ]]; then
+      mv -- "$cache/node_modules" node_modules
+    else
+      rm -rf -- "$cache/node_modules"
+    fi
+    rm -f -- "$cache/key"
+    check_step install vp install --frozen-lockfile
+    printf '%s\n' "$key" > "$receipt"
+  else
+    check_step install vp install --frozen-lockfile
+  fi
+}
+
 check_staged_files() {
-  local paths=$1 rust_target=$2 path frontend_types=false rust_check=false
+  local paths=$1 rust_target=$2 cache=$3 key=$4 receipt=$5
+  local path frontend_types=false rust_check=false
   local -a format_files=() lint_files=()
   while IFS= read -r -d '' path; do
     case "$path" in
@@ -44,28 +70,53 @@ check_staged_files() {
   done < "$paths"
 
   if (( ${#format_files[@]} )) || [[ $frontend_types == true ]]; then
-    vp install --frozen-lockfile
+    install_frontend "$cache" "$key" "$receipt"
     if (( ${#format_files[@]} )); then
-      vp fmt --check --no-error-on-unmatched-pattern "${format_files[@]}"
+      check_step format vp fmt --check --no-error-on-unmatched-pattern "${format_files[@]}"
     fi
     if (( ${#lint_files[@]} )); then
-      vp lint --no-error-on-unmatched-pattern "${lint_files[@]}"
+      check_step lint vp lint --no-error-on-unmatched-pattern "${lint_files[@]}"
     fi
-    if [[ $frontend_types == true ]]; then vp run types:check; fi
+    if [[ $frontend_types == true ]]; then check_step types vp run types:check; fi
   fi
   if [[ $rust_check == true ]]; then
-    CARGO_TARGET_DIR="$rust_target" cargo clippy --all-targets --locked -- -D warnings
+    CARGO_TARGET_DIR="$rust_target" check_step clippy cargo clippy --all-targets --locked -- -D warnings
   fi
 }
 
+cleanup_snapshot() {
+  local temporary=$1 snapshot=$2 cache=$3 started=$SECONDS
+  if [[ -f $temporary/install-ok && -d $snapshot/node_modules && ! -L $snapshot/node_modules ]]; then
+    mv -- "$snapshot/node_modules" "$cache/node_modules"
+    mv -- "$temporary/install-ok" "$cache/key"
+  fi
+  rm -rf -- "$snapshot" "$temporary"
+  printf 'Cleanup: %ss\n' "$((SECONDS - started))"
+}
+
 check_snapshot() (
-  local tree=$1 base=${2:-} temporary snapshot name path rust_target cache_dir
-  rust_target="$(git rev-parse --path-format=absolute --git-common-dir)/hook-target"
+  local tree=$1 base=${2:-} temporary snapshot path git_dir rust_target cache_dir cache cache_lock key= started=$SECONDS
+  git_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+  rust_target=$git_dir/hook-target
   cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/git-hook-snapshots"
-  mkdir -p "$cache_dir"
+  (umask 077; mkdir -p "$cache_dir")
   temporary=$(mktemp -d "$cache_dir/snapshot.XXXXXXXX")
-  trap 'rm -rf "$temporary"' EXIT
   snapshot=$temporary/snapshot
+  cache=
+  trap 'rm -rf -- "$temporary"' EXIT
+  if command -v flock >/dev/null && git cat-file -e "$tree:pnpm-lock.yaml"; then
+    cache=$cache_dir/repo.$(printf '%s' "$git_dir" | git hash-object --stdin)
+    (umask 077; mkdir -p "$cache")
+    exec {cache_lock}>"$cache/lock"
+    flock "$cache_lock"
+    # pnpm links can contain absolute paths. Keep the install path fixed.
+    snapshot=$cache/snapshot
+    key=$(git ls-tree "$tree" -- package.json pnpm-lock.yaml pnpm-workspace.yaml \
+      .npmrc .pnpmfile.cjs .pnpmfile.mjs .node-version .node-tool-version .nvmrc \
+      .tool-versions mise.toml .mise.toml patches | git hash-object --stdin)
+    trap 'cleanup_snapshot "$temporary" "$snapshot" "$cache"' EXIT
+    rm -rf -- "$snapshot"
+  fi
   mkdir "$snapshot"
   git ls-tree -r "$tree" > "$temporary/tree"
   if grep -q '^160000 ' "$temporary/tree"; then
@@ -80,29 +131,30 @@ check_snapshot() (
   else
     git ls-tree -r --name-only -z "$tree" > "$temporary/paths"
   fi
+  if [[ -n $key ]] && grep -Eq '(^|[^[:alnum:]_-])(file:|link:|workspace:)' "$snapshot/pnpm-lock.yaml"; then
+    key=
+  fi
+  printf 'Snapshot: %ss\n' "$((SECONDS - started))"
   cd "$snapshot"
+  local name
   while IFS='=' read -r name _; do
     [[ $name != GIT_* ]] || unset "$name"
   done < <(env)
-  export GIT_CEILING_DIRECTORIES="$temporary" LEFTHOOK=0
+  export GIT_CEILING_DIRECTORIES="${snapshot%/*}" LEFTHOOK=0
   if [[ -n $base ]]; then
-    check_staged_files "$temporary/paths" "$rust_target"
+    check_staged_files "$temporary/paths" "$rust_target" "$cache" "$key" "$temporary/install-ok"
     exit
   fi
   while IFS= read -r -d '' path; do
     if [[ $path == *.sh ]]; then bash -n -- "./$path"; fi
   done < "$temporary/paths"
-  for name in install check types fmt cargo-check clippy; do
-    printf 'Checking %s: %s\n' "$tree" "$name"
-    case "$name" in
-      install) vp install --frozen-lockfile ;;
-      check) vp run check ;;
-      types) vp run types:check ;;
-      fmt) cargo fmt -- --check ;;
-      cargo-check) CARGO_TARGET_DIR="$rust_target" cargo check --all-targets --locked ;;
-      clippy) CARGO_TARGET_DIR="$rust_target" cargo clippy --all-targets --locked -- -D warnings ;;
-    esac
-  done
+  printf 'Checking commit: %s\n' "$tree"
+  install_frontend "$cache" "$key" "$temporary/install-ok"
+  check_step frontend vp run check
+  check_step types vp run types:check
+  check_step rustfmt cargo fmt -- --check
+  CARGO_TARGET_DIR="$rust_target" check_step cargo-check cargo check --all-targets --locked
+  CARGO_TARGET_DIR="$rust_target" check_step clippy cargo clippy --all-targets --locked -- -D warnings
 )
 
 if [[ ${1:-} == pre-commit && $# == 1 ]]; then

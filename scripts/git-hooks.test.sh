@@ -11,6 +11,8 @@ git config user.email test@example.com
 git config user.name Test
 git remote add origin example:origin
 printf committed > value.txt
+printf '{}\n' > package.json
+printf 'lockfileVersion: 9\n' > pnpm-lock.yaml
 printf 'const old = 1\n' > removed.ts
 printf 'const kept = 1\n' > kept.ts
 printf 'mod missing;\n' > kept.rs
@@ -25,6 +27,15 @@ for tool in vp cargo; do
   chmod +x "$root/bin/$tool"
 done
 printf '%s\n' 'printf "%s\\n" "${CARGO_TARGET_DIR:-}" >> "$HOOK_TEST_LOG.target"' >> "$root/bin/cargo"
+printf '%s\n' 'if [[ $1 == install ]]; then
+  if [[ -f node_modules/install-id ]]; then
+    printf "warm\n" >> "$HOOK_TEST_LOG.install"
+  else
+    printf "cold\n" >> "$HOOK_TEST_LOG.install"
+    mkdir node_modules
+    touch node_modules/install-id
+  fi
+fi' >> "$root/bin/vp"
 : > "$HOOK_TEST_LOG"
 bash "$hook" pre-commit > "$root/output" 2>&1
 [[ ! -s $HOOK_TEST_LOG ]]
@@ -42,6 +53,18 @@ grep -E '^vp:staged:lint .* \./new file\.ts$' "$HOOK_TEST_LOG"
 grep -Fxq 'vp:staged:run types:check' "$HOOK_TEST_LOG"
 [[ $(wc -l < "$HOOK_TEST_LOG") -eq 4 ]]
 [[ $(< 'new file.ts') == 'const unstaged = 1' && $(git show ':new file.ts') == 'const staged = 1' ]]
+[[ $(< "$HOOK_TEST_LOG.install") == cold ]]
+grep -Fq 'Checking: install' "$root/output"
+printf '{"unstaged":true}\n' > package.json
+bash "$hook" pre-commit > "$root/output" 2>&1
+[[ $(tail -n 1 "$HOOK_TEST_LOG.install") == warm ]]
+git add package.json
+bash "$hook" pre-commit > "$root/output" 2>&1
+[[ $(tail -n 1 "$HOOK_TEST_LOG.install") == cold ]]
+git restore --staged --worktree -- package.json
+bash "$hook" pre-commit > "$root/output" 2>&1
+[[ $(tail -n 1 "$HOOK_TEST_LOG.install") == cold ]]
+[[ ! -e node_modules ]]
 
 git restore --staged -- 'new file.ts'
 : > "$HOOK_TEST_LOG"
@@ -79,7 +102,8 @@ grep -q 'vp:committed' "$HOOK_TEST_LOG"
 grep -Fxq 'cargo:committed:check --all-targets --locked' "$HOOK_TEST_LOG"
 grep -Fxq 'cargo:committed:clippy --all-targets --locked -- -D warnings' "$HOOK_TEST_LOG"
 snapshot=$(tail -n 1 "$HOOK_TEST_LOG.snapshot")
-[[ $snapshot == "$XDG_CACHE_HOME"/git-hook-snapshots/snapshot.*/snapshot ]]
+[[ $snapshot == "$XDG_CACHE_HOME"/git-hook-snapshots/repo.*/snapshot ]]
+[[ $(tail -n 1 "$HOOK_TEST_LOG.install") == warm ]]
 [[ ! -e $snapshot ]]
 mapfile -t cargo_targets < "$HOOK_TEST_LOG.target"
 [[ ${#cargo_targets[@]} -eq 3 ]]
