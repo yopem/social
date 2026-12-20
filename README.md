@@ -51,7 +51,9 @@ Vite Plus, and a local PostgreSQL database.
 1. Copy `.env.example` to `.env`. Set `DATABASE_URL` to your local database.
 2. Run `vp install --frozen-lockfile` and `pnpm exec lefthook install`.
 3. Run `cargo run -- key:generate` to set a local app key.
-4. Run `cargo run -- migrate` against the local database.
+4. Run `cargo run -- migrate` against the local database. With `AUTH_MODE=off`,
+   run `cargo run -- db:seed` to create the first workspace if none exists.
+   With `AUTH_MODE=true`, the first successful sign-in creates it.
 5. Run `vp run dev`. Open <http://localhost:8000>. To use a different
    port, set `APP_PORT` in `.env`.
 
@@ -67,6 +69,9 @@ docker compose up -d --wait db
 docker compose run --rm --no-deps app migrate
 docker compose up -d --wait app worker scheduler
 ```
+
+With `AUTH_MODE=off`, run `docker compose run --rm --no-deps app db:seed`
+if you want to create the first workspace before opening the app.
 
 Open `APP_URL`. Only the HTTP port binds to host loopback. Check `/health` or `/up`
 for liveness and `/ready` for database access. Run `docker compose down` to

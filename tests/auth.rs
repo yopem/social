@@ -93,6 +93,7 @@ async fn denied_callback_consumes_the_pending_login(app: Application) {
         .assert_see("Could not sign in with Accounts.")
         .assert_session_missing("yopem_login")
         .assert_session_missing("yopem_subject");
+    app.assert_database_count("workspaces", 0).await;
 }
 
 #[laravel::test(app = auth_on)]

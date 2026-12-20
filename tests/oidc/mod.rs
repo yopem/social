@@ -56,6 +56,12 @@ async fn local_oidc_login(app: Application) {
         .assert_session_missing("yopem_login")
         .assert_session_has("yopem_subject", "verified-subject");
     server.join().unwrap();
+    app.assert_database_count("workspaces", 1).await;
+    app.assert_database_has(
+        "workspaces",
+        json!({ "owner": "user:verified-subject", "name": "My workspace", "timezone": "UTC", "status": "active" }),
+    )
+    .await;
     app.get("/account").with_cookies_from(&signed_in).await.assert_ok();
     app.get("/account")
         .with_cookies_from(&start)
