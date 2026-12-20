@@ -24,7 +24,7 @@ pub struct WorkspaceConfirmation {
     pub name: Option<String>,
 }
 
-fn owner(session: &Session) -> laravel::Result<String> {
+pub(super) fn owner(session: &Session) -> laravel::Result<String> {
     if !laravel::config().section::<Accounts>().enabled() {
         return Ok("local".to_owned());
     }

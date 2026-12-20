@@ -466,7 +466,7 @@ export function PostCard({
   const edit = useEventCallback(() => onEdit(post))
 
   return (
-    <Box render={<li {...stylex.props(styles.card)} />}>
+    <Box render={<li id={`draft-${post.id}`} {...stylex.props(styles.card)} />}>
       <Box render={<div {...stylex.props(styles.cardTop)} />}>
         <Badge variant="secondary">
           {post.status === "draft" ? "Draft" : "In trash"}

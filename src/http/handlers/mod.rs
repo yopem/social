@@ -7,6 +7,7 @@ pub mod post_shares;
 pub mod posting_slots;
 pub mod posts;
 pub mod readiness;
+pub mod search;
 pub mod service_worker;
 pub mod session;
 pub mod site_index;
