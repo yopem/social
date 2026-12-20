@@ -10,7 +10,7 @@ import {
   RotateCcwIcon,
   Trash2Icon,
 } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { useId, useRef, useState, useSyncExternalStore } from "react"
 
 import { StandalonePage } from "@/components/standalone-page"
 import { Badge } from "@/components/ui/badge"
@@ -33,6 +33,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { useEventCallback } from "@/hooks/use-event-callback"
 import { tokens } from "@/styles/tokens.stylex"
 
+import type { SaveRequest } from "./autosave"
+
+import { DraftAutosave } from "./autosave"
+
 interface Workspace {
   id: string
   name: string
@@ -50,6 +54,7 @@ interface Post {
 interface Props {
   workspace: Workspace
   posts: Post[]
+  createdPostId: string | null
 }
 
 export function RevisionConflict({
@@ -107,64 +112,241 @@ export function RevisionConflict({
   )
 }
 
+function confirmedDraftId(
+  props: { posts: unknown; createdPostId: unknown },
+  request: SaveRequest,
+) {
+  const id = request.id ?? props.createdPostId
+
+  if (!id || !Array.isArray(props.posts)) return null
+  const candidates: readonly Post[] = props.posts
+
+  const saved = candidates.find(
+    (post) =>
+      post?.id === id &&
+      post.id === String(id) &&
+      post.revision === (request.data.revision ?? 0) + 1 &&
+      post.body === request.data.body &&
+      post.status === "draft",
+  )
+
+  return saved?.id
+}
+
+export function useDraftNavigationGuard(
+  draft: DraftAutosave,
+  internalVisit: { current: boolean },
+) {
+  return useEventCallback((node: HTMLElement | null) => {
+    if (!node) return
+
+    function beforeUnload(event: BeforeUnloadEvent) {
+      const current = draft.getSnapshot()
+
+      if (
+        current.status === "saving" ||
+        current.status === "uncertain" ||
+        current.body.trim() !== current.savedBody
+      ) {
+        event.preventDefault()
+      }
+    }
+
+    const remove = router.on("before", () => {
+      const current = draft.getSnapshot()
+
+      if (
+        internalVisit.current ||
+        (current.status !== "saving" &&
+          current.status !== "uncertain" &&
+          current.body.trim() === current.savedBody)
+      )
+        return
+
+      return window.confirm("Your draft may not be saved. Leave this page?")
+    })
+
+    window.addEventListener("beforeunload", beforeUnload)
+
+    return () => {
+      remove()
+      window.removeEventListener("beforeunload", beforeUnload)
+    }
+  })
+}
+
+export function SaveStatus({
+  state,
+  refreshing,
+}: {
+  state: ReturnType<DraftAutosave["getSnapshot"]>
+  refreshing: boolean
+}) {
+  return (
+    <>
+      {state.status === "error" && !state.errors.body && (
+        <Text role="alert" tone="destructive">
+          Could not save this draft. Change the text and try again.
+        </Text>
+      )}
+      {state.status === "uncertain" && (
+        <Text role="alert" tone="destructive">
+          The save result is unknown. Copy your text and check the draft list
+          before trying again.
+        </Text>
+      )}
+      <output aria-live="polite">
+        {state.status === "saving"
+          ? "Saving draft…"
+          : refreshing
+            ? "Refreshing…"
+            : state.status === "saved"
+              ? "Draft saved."
+              : state.status === "waiting"
+                ? "Unsaved changes"
+                : ""}
+      </output>
+    </>
+  )
+}
+
 export function Editor({
   path,
   post,
-  latest,
+  posts,
   onClose,
 }: {
   path: string
   post?: Post
-  latest?: Post
+  posts: Post[]
   onClose: () => void
 }) {
   const id = useId()
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const closeRequested = useRef(false)
+  const internalVisit = useRef(false)
   const [refreshed, setRefreshed] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
-  const form = useForm({
-    body: post?.body ?? "",
-    revision: post?.revision ?? 0,
+  const send = useEventCallback((request: SaveRequest): void => {
+    let settled = false
+    internalVisit.current = true
+    router.visit(
+      request.id ? `${path}/${encodeURIComponent(request.id)}` : path,
+      {
+        method: request.id ? "patch" : "post",
+        data: request.data,
+        preserveState: true,
+        preserveScroll: true,
+        async: true,
+        onSuccess: (page) => {
+          settled = true
+
+          const savedId = confirmedDraftId(
+            {
+              posts: page.props.posts,
+              createdPostId: page.props.createdPostId,
+            },
+            request,
+          )
+
+          if (!savedId) {
+            request.uncertain()
+
+            return
+          }
+
+          const complete = request.success(savedId)
+
+          if (complete && closeRequested.current) onClose()
+        },
+        onError: (errors) => {
+          settled = true
+          closeRequested.current = false
+          setRefreshed(false)
+          request.error(errors)
+
+          if (errors.body) bodyRef.current?.focus()
+        },
+        onCancel: () => {
+          settled = true
+          closeRequested.current = false
+          request.uncertain()
+        },
+        onFinish: () => {
+          if (!settled) {
+            closeRequested.current = false
+            request.uncertain()
+          }
+        },
+      },
+    )
+    internalVisit.current = false
   })
+
+  const [draft] = useState(() => new DraftAutosave(post ?? null, send))
+
+  const state = useSyncExternalStore(
+    draft.subscribe,
+    draft.getSnapshot,
+    draft.getSnapshot,
+  )
+
+  const latest = state.id
+    ? posts.find((item) => item.id === state.id)
+    : undefined
+
+  const dirty = state.body.trim() !== state.savedBody
+  const saving = state.status === "saving"
+
+  const guard = useDraftNavigationGuard(draft, internalVisit)
 
   const submit = useEventCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const options = {
-      preserveScroll: true,
-      onError: (errors: Record<string, string>) => {
-        setRefreshed(false)
+    if (
+      state.status === "conflict" ||
+      state.status === "uncertain" ||
+      state.status === "error"
+    )
+      return
+    closeRequested.current = true
+    draft.save()
+    const current = draft.getSnapshot()
 
-        if (errors.body) bodyRef.current?.focus()
-      },
-      onSuccess: onClose,
-    }
-
-    if (post) form.patch(`${path}/${encodeURIComponent(post.id)}`, options)
-    else {
-      form.transform((data) => ({ body: data.body }))
-      form.post(path, options)
-    }
+    if (current.status === "saved" && current.body.trim() === current.savedBody)
+      onClose()
   })
 
   const changeBody = useEventCallback(
-    (event: ChangeEvent<HTMLTextAreaElement>) =>
-      form.setData("body", event.target.value),
+    (event: ChangeEvent<HTMLTextAreaElement>) => {
+      closeRequested.current = false
+      draft.change(event.target.value)
+    },
   )
+
+  const close = useEventCallback(() => {
+    if (
+      (dirty || state.status === "uncertain") &&
+      !window.confirm("Your draft may not be saved. Close the editor?")
+    )
+      return
+    onClose()
+  })
 
   const refresh = useEventCallback(() => {
     setRefreshing(true)
+    internalVisit.current = true
     router.reload({
       onSuccess: () => setRefreshed(true),
       onFinish: () => setRefreshing(false),
     })
+    internalVisit.current = false
   })
 
   const acceptLatestRevision = useEventCallback(() => {
     if (latest?.status !== "draft") return
-    form.setData("revision", latest.revision)
-    form.clearErrors("revision")
+    draft.acceptRevision(latest.revision, latest.body)
     setRefreshed(false)
   })
 
@@ -172,6 +354,7 @@ export function Editor({
     <Box
       render={
         <section
+          ref={guard}
           {...stylex.props(styles.editor)}
           aria-labelledby={`${id}-title`}
         />
@@ -189,8 +372,8 @@ export function Editor({
         <Button
           type="button"
           variant="ghost"
-          onClick={onClose}
-          disabled={form.processing || refreshing}
+          onClick={close}
+          disabled={saving || refreshing}
         >
           Close editor
         </Button>
@@ -202,35 +385,38 @@ export function Editor({
           ref={bodyRef}
           name="body"
           rows={6}
-          value={form.data.body}
+          value={state.body}
           onChange={changeBody}
           placeholder="What would you like to share?"
           required
-          aria-invalid={Boolean(form.errors.body)}
-          aria-describedby={`${id}-count${form.errors.body ? ` ${id}-error` : ""}`}
+          aria-invalid={Boolean(state.errors.body)}
+          aria-describedby={`${id}-count${state.errors.body ? ` ${id}-error` : ""}`}
         />
         <Box render={<div {...stylex.props(styles.formFooter)} />}>
           <Text id={`${id}-count`} tone="muted">
-            {Array.from(form.data.body).length} characters
+            {Array.from(state.body).length} characters
           </Text>
           <Button
             type="submit"
             disabled={
-              form.processing || refreshing || Boolean(form.errors.revision)
+              refreshing ||
+              state.status === "conflict" ||
+              state.status === "uncertain" ||
+              state.status === "error"
             }
-            loading={form.processing}
+            loading={saving}
           >
-            {post ? "Save changes" : "Save draft"}
+            Save and close
           </Button>
         </Box>
-        {form.errors.body && (
+        {state.errors.body && (
           <Text id={`${id}-error`} role="alert" tone="destructive">
-            {form.errors.body}
+            {state.errors.body}
           </Text>
         )}
-        {form.errors.revision && (
+        {state.errors.revision && (
           <RevisionConflict
-            error={form.errors.revision}
+            error={state.errors.revision}
             latest={latest}
             refreshed={refreshed}
             refreshing={refreshing}
@@ -238,9 +424,7 @@ export function Editor({
             refresh={refresh}
           />
         )}
-        <output aria-live="polite">
-          {form.processing ? "Saving draft…" : refreshing ? "Refreshing…" : ""}
-        </output>
+        <SaveStatus state={state} refreshing={refreshing} />
       </Box>
     </Box>
   )
@@ -473,10 +657,6 @@ export function PostsIndex({ workspace, posts }: Props) {
   const trash = posts.length - drafts
   const selected = editor === "new" ? undefined : (editor ?? undefined)
 
-  const latest = selected
-    ? posts.find((post) => post.id === selected.id)
-    : undefined
-
   return (
     <>
       <Head title={`Drafts · ${workspace.name} | Social`}>
@@ -510,7 +690,7 @@ export function PostsIndex({ workspace, posts }: Props) {
               key={selected?.id ?? "new"}
               path={path}
               post={selected}
-              latest={latest}
+              posts={posts}
               onClose={closeEditor}
             />
           )}
