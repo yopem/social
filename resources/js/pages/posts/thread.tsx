@@ -1,0 +1,292 @@
+import type { ChangeEvent, FormEvent, MouseEvent } from "react"
+
+import { Head, Link, useForm } from "@inertiajs/react"
+import * as stylex from "@stylexjs/stylex"
+import { useRef, useState } from "react"
+
+import { StandalonePage, standaloneStyles } from "@/components/standalone-page"
+import { Box } from "@/components/ui/box"
+import { Button } from "@/components/ui/button"
+import { Heading } from "@/components/ui/heading"
+import { Label } from "@/components/ui/label"
+import { Stack } from "@/components/ui/stack"
+import { Text } from "@/components/ui/text"
+import { Textarea } from "@/components/ui/textarea"
+import { useEventCallback } from "@/hooks/use-event-callback"
+import { tokens } from "@/styles/tokens.stylex"
+
+interface Props {
+  workspaceId: string
+  postId: string
+  revision: number
+  replies: string[]
+}
+
+export function PostThread({ workspaceId, postId, revision, replies }: Props) {
+  const posts = `/workspaces/${encodeURIComponent(workspaceId)}/posts`
+  const action = `${posts}/${encodeURIComponent(postId)}/thread`
+  const form = useForm({ revision, replies })
+  const [keys, setKeys] = useState(() => replies.map((_, index) => index))
+  const nextKey = useRef(replies.length)
+  const formRef = useRef<HTMLFormElement>(null)
+  const [requestError, setRequestError] = useState("")
+
+  const byteCounts = form.data.replies.map(
+    (reply) => new TextEncoder().encode(reply).length,
+  )
+
+  const overLimit = byteCounts.some((count) => count > 10000)
+
+  const submit = useEventCallback((event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (form.processing || overLimit || form.data.replies.length > 24) return
+
+    setRequestError("")
+    form.put(action, {
+      preserveScroll: true,
+      preserveState: "errors",
+      onError: (errors) => {
+        const first = Object.keys(errors).find((key) =>
+          /^replies\.\d+$/.test(key),
+        )
+
+        if (first) {
+          const index = Number(first.split(".")[1])
+          formRef.current
+            ?.querySelector<HTMLTextAreaElement>(`[name="reply-${index}"]`)
+            ?.focus()
+        }
+      },
+      onHttpException: () => {
+        setRequestError(
+          "Could not save. Your changes are still here. Check the latest version before trying again.",
+        )
+
+        return false
+      },
+      onNetworkError: () => {
+        setRequestError(
+          "Could not confirm the save. Your changes are still here. Check the latest version before trying again.",
+        )
+
+        return false
+      },
+    })
+  })
+
+  function move(index: number, direction: number) {
+    const target = index + direction
+
+    if (target < 0 || target >= form.data.replies.length) return
+
+    const reordered = [...form.data.replies]
+    const reorderedKeys = [...keys]
+
+    reordered[index] = form.data.replies[target]
+    reordered[target] = form.data.replies[index]
+    reorderedKeys[index] = keys[target]
+    reorderedKeys[target] = keys[index]
+
+    form.clearErrors()
+    form.setData("replies", reordered)
+    setKeys(reorderedKeys)
+  }
+
+  const changeReply = useEventCallback(
+    (event: ChangeEvent<HTMLTextAreaElement>) => {
+      const target = event.currentTarget
+
+      const index = Number(target.dataset.index)
+
+      form.clearErrors()
+      form.setData(
+        "replies",
+        form.data.replies.map((value, i) =>
+          i === index ? target.value : value,
+        ),
+      )
+    },
+  )
+
+  const clickControl = useEventCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const button = event.currentTarget
+      const index = Number(button.dataset.index)
+      const action = button.dataset.action
+
+      form.clearErrors()
+
+      if (action === "up") move(index, -1)
+      else if (action === "down") move(index, 1)
+      else if (action === "remove") {
+        form.setData(
+          "replies",
+          form.data.replies.filter((_, i) => i !== index),
+        )
+        setKeys(keys.filter((_, i) => i !== index))
+      } else if (action === "add") {
+        form.setData("replies", [...form.data.replies, ""])
+        setKeys([...keys, nextKey.current++])
+      }
+    },
+  )
+
+  return (
+    <>
+      <Head title="Text follow-ups | Social">
+        <meta name="robots" content="noindex" />
+      </Head>
+      <StandalonePage
+        titleId="page-heading"
+        actions={
+          <Link href={posts} {...stylex.props(styles.link)}>
+            Back to posts
+          </Link>
+        }
+      >
+        <Stack>
+          <Heading
+            render={
+              <h1 id="page-heading" tabIndex={-1}>
+                Text follow-ups
+              </h1>
+            }
+            xstyle={standaloneStyles.title}
+          />
+          <Text tone="muted">
+            Add ordered text follow-ups to this post. Compatibility reports and
+            shared previews currently show only the first entry.
+          </Text>
+          <Box render={<form ref={formRef} onSubmit={submit} />}>
+            <Stack>
+              {form.data.replies.map((reply, index) => {
+                const error = form.errors[`replies.${index}`]
+                const tooLong = byteCounts[index] > 10000
+                const id = `reply-${keys[index]}`
+
+                return (
+                  <Box
+                    key={keys[index]}
+                    render={<section aria-labelledby={`${id}-label`} />}
+                  >
+                    <Stack>
+                      <Label id={`${id}-label`} htmlFor={id}>
+                        Follow-up {index + 1}
+                      </Label>
+                      <Textarea
+                        id={id}
+                        name={`reply-${index}`}
+                        value={reply}
+                        disabled={form.processing}
+                        aria-invalid={Boolean(error) || tooLong}
+                        aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}
+                        data-index={index}
+                        onChange={changeReply}
+                      />
+                      <Text
+                        id={`${id}-help`}
+                        tone={tooLong ? "destructive" : "muted"}
+                      >
+                        {byteCounts[index]} / 10000 UTF-8 bytes
+                        {tooLong ? "; over limit" : ""}
+                      </Text>
+                      {error && (
+                        <Text
+                          id={`${id}-error`}
+                          tone="destructive"
+                          role="alert"
+                        >
+                          {error}
+                        </Text>
+                      )}
+                      <Box render={<div {...stylex.props(styles.controls)} />}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={form.processing || index === 0}
+                          aria-label={`Move follow-up ${index + 1} up`}
+                          onClick={clickControl}
+                          data-action="up"
+                          data-index={index}
+                        >
+                          Move up
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={
+                            form.processing ||
+                            index === form.data.replies.length - 1
+                          }
+                          aria-label={`Move follow-up ${index + 1} down`}
+                          onClick={clickControl}
+                          data-action="down"
+                          data-index={index}
+                        >
+                          Move down
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={form.processing}
+                          aria-label={`Remove follow-up ${index + 1}`}
+                          onClick={clickControl}
+                          data-action="remove"
+                          data-index={index}
+                        >
+                          Remove
+                        </Button>
+                      </Box>
+                    </Stack>
+                  </Box>
+                )
+              })}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={form.processing || form.data.replies.length >= 24}
+                onClick={clickControl}
+                data-action="add"
+              >
+                Add follow-up
+              </Button>
+              <Text tone="muted">
+                {form.data.replies.length} / 24 follow-ups. Remove all
+                follow-ups to clear them.
+              </Text>
+              {Object.entries(form.errors)
+                .filter(([key]) => !/^replies\.\d+$/.test(key))
+                .map(([key, error]) => (
+                  <Text key={key} tone="destructive" role="alert">
+                    {error}
+                  </Text>
+                ))}
+              {requestError && (
+                <Text tone="destructive" role="alert">
+                  {requestError}
+                </Text>
+              )}
+              <Button
+                type="submit"
+                disabled={
+                  form.processing || overLimit || form.data.replies.length > 24
+                }
+                loading={form.processing}
+              >
+                Save follow-ups
+              </Button>
+            </Stack>
+          </Box>
+        </Stack>
+      </StandalonePage>
+    </>
+  )
+}
+
+export { PostThread as default }
+
+const styles = stylex.create({
+  controls: { display: "flex", flexWrap: "wrap", gap: "0.5rem" },
+  link: { color: tokens["--foreground"], textDecorationLine: "underline" },
+})

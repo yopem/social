@@ -493,6 +493,9 @@ export function PostCard({
             >
               <CopyIcon aria-hidden="true" /> Duplicate
             </Button>
+            <Link href={`${url}/thread`} {...stylex.props(styles.back)}>
+              Edit thread
+            </Link>
             <Link href={`${url}/check`} {...stylex.props(styles.back)}>
               Check text limits
             </Link>
