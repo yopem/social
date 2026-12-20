@@ -42,6 +42,18 @@ async fn checks_only_show_the_owners_matching_active_draft(app: Application) -> 
         .await;
     let post = Post::query().first().await?.expect("post");
     let check = format!("{posts}/{}/check", post.id);
+    let oversized = "x".repeat(501);
+    app.get(&check)
+        .with_session(owner.clone())
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entries", json!(["Private 👩‍💻 draft"]));
+    app.put(format!("{posts}/{}/thread", post.id))
+        .with_session(owner.clone())
+        .json(json!({"revision": 1, "replies": ["First follow-up", oversized, "Last follow-up"]}))
+        .await
+        .assert_redirect();
     app.get(&check).await.assert_redirect_to("/auth/login");
     app.get(&check)
         .with_session(other_owner.clone())
@@ -63,15 +75,18 @@ async fn checks_only_show_the_owners_matching_active_draft(app: Application) -> 
         .assert_inertia()
         .component("posts/check")
         .equals("workspaceId", &workspace.id)
-        .equals("body", "Private 👩‍💻 draft");
+        .equals(
+            "entries",
+            json!(["Private 👩‍💻 draft", "First follow-up", oversized, "Last follow-up"]),
+        );
     app.post(format!("{posts}/{}/trash", post.id))
         .with_session(owner.clone())
-        .form([("revision", "1")])
+        .form([("revision", "2")])
         .await;
     app.get(&check).with_session(owner.clone()).await.assert_not_found();
     app.post(format!("{posts}/{}/restore", post.id))
         .with_session(owner.clone())
-        .form([("revision", "2")])
+        .form([("revision", "3")])
         .await;
     app.post(format!("/workspaces/{}/trash", workspace.id))
         .with_session(owner.clone())

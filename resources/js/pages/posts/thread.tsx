@@ -155,8 +155,8 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
             xstyle={standaloneStyles.title}
           />
           <Text tone="muted">
-            Add ordered text follow-ups to this post. Compatibility reports and
-            shared previews currently show only the first entry.
+            Add ordered text follow-ups to this post. Compatibility checks
+            include each saved entry. Shared previews show only the first entry.
           </Text>
           <Box render={<form ref={formRef} onSubmit={submit} />}>
             <Stack>
