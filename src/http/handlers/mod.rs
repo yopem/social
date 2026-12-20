@@ -1,5 +1,6 @@
 pub mod account;
 pub mod analytics;
+pub mod calendar;
 pub mod dashboard;
 pub mod post_checks;
 pub mod post_shares;

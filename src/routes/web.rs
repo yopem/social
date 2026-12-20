@@ -2,8 +2,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, analytics, dashboard, post_checks, post_shares, posting_slots, posts, service_worker, session, site_index,
-    welcome, workspaces,
+    account, analytics, calendar, dashboard, post_checks, post_shares, posting_slots, posts, service_worker, session,
+    site_index, welcome, workspaces,
 };
 use crate::http::middleware::{require_account, workspace_access};
 
@@ -19,6 +19,9 @@ pub fn routes(route: &mut Router) {
     route.get("/sitemap.xml", site_index::sitemap);
     route.get("/account", account::show).middleware(require_account);
     route.get("/preview/{token}", post_shares::show);
+    route
+        .get("/workspaces/{workspace}/calendar", calendar::index)
+        .middleware(workspace_access);
     route.get("/workspaces", workspaces::index).middleware(workspace_access);
     route
         .get("/workspaces/{workspace}", dashboard::show)
