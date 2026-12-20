@@ -13,7 +13,12 @@ interface Props {
   firstWeekday: number
   previousMonth: string | null
   nextMonth: string | null
-  days: { date: string; times: string[] }[]
+  hasMorePlannedDrafts: boolean
+  days: {
+    date: string
+    times: string[]
+    plannedDrafts: { id: string; body: string }[]
+  }[]
 }
 
 const weekdays = [
@@ -32,10 +37,14 @@ export function Calendar({
   firstWeekday,
   previousMonth,
   nextMonth,
+  hasMorePlannedDrafts,
   days,
 }: Props) {
   const base = `/workspaces/${encodeURIComponent(workspace.id)}`
-  const hasSlots = days.some((day) => day.times.length > 0)
+
+  const hasEntries = days.some(
+    (day) => day.times.length > 0 || (day.plannedDrafts?.length ?? 0) > 0,
+  )
 
   return (
     <>
@@ -60,8 +69,14 @@ export function Calendar({
               Recurring weekly slots in {workspace.timezone}.
             </Text>
             <Text tone="muted">
-              These are posting slots, not scheduled posts.
+              Planned drafts and posting slots do not send or schedule posts.
             </Text>
+            {hasMorePlannedDrafts && (
+              <Text tone="muted">
+                Showing the first 200 planned drafts. Open the draft list to see
+                the rest.
+              </Text>
+            )}
           </Box>
           <Box
             render={
@@ -91,7 +106,7 @@ export function Calendar({
               </Link>
             )}
           </Box>
-          {!hasSlots && (
+          {!hasEntries && (
             <Text tone="muted">
               No active weekly posting slots.{" "}
               <Link href={`${base}/slots`} {...stylex.props(styles.link)}>
@@ -126,6 +141,16 @@ export function Calendar({
                 {day.times.map((time) => (
                   <Text key={time} size="small">
                     {time}
+                  </Text>
+                ))}
+                {day.plannedDrafts?.map((draft) => (
+                  <Text key={draft.id} size="small">
+                    <Link
+                      href={`${base}/posts#draft-${encodeURIComponent(draft.id)}`}
+                      {...stylex.props(styles.link)}
+                    >
+                      {draft.body}
+                    </Link>
                   </Text>
                 ))}
               </Box>

@@ -27,6 +27,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Heading } from "@/components/ui/heading"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Text } from "@/components/ui/text"
 import { Textarea } from "@/components/ui/textarea"
@@ -49,6 +50,7 @@ interface Post {
   body: string
   status: "draft" | "in_trash"
   revision: number
+  planned_date: string | null
 }
 
 interface Props {
@@ -430,6 +432,100 @@ export function Editor({
   )
 }
 
+export function PlanForm({
+  post,
+  url,
+  plan,
+  disabled,
+  refresh,
+  refreshing,
+}: {
+  post: Post
+  url: string
+  plan: ReturnType<typeof useForm<{ revision: number; date: string }>>
+  disabled: boolean
+  refresh: () => void
+  refreshing: boolean
+}) {
+  const planId = useId()
+
+  const changeDate = useEventCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      plan.setData("date", event.target.value)
+    },
+  )
+
+  const savePlan = useEventCallback((event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    plan.transform((data) => ({ ...data, date: data.date || null }))
+    plan.patch(`${url}/plan`, { preserveScroll: true })
+  })
+
+  const clearPlan = useEventCallback(() => {
+    plan.transform((data) => ({ ...data, date: null }))
+    plan.patch(`${url}/plan`, {
+      preserveScroll: true,
+      onSuccess: () => plan.setData("date", ""),
+    })
+  })
+
+  return (
+    <Box render={<form onSubmit={savePlan} {...stylex.props(styles.form)} />}>
+      <Label htmlFor={planId}>Planned date</Label>
+      <Input
+        id={planId}
+        type="date"
+        value={plan.data.date}
+        onChange={changeDate}
+        disabled={plan.processing || disabled}
+        aria-invalid={Boolean(plan.errors.date)}
+        aria-describedby={`${planId}-help${plan.errors.date ? ` ${planId}-error` : ""}`}
+      />
+      <Text id={`${planId}-help`} tone="muted">
+        Planning only. This does not send or schedule a post.
+      </Text>
+      {plan.errors.date && (
+        <Text id={`${planId}-error`} role="alert" tone="destructive">
+          {plan.errors.date}
+        </Text>
+      )}
+      {plan.errors.revision && (
+        <Box render={<div {...stylex.props(styles.conflict)} role="alert" />}>
+          <Text tone="destructive">{plan.errors.revision}</Text>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={refresh}
+            disabled={refreshing}
+          >
+            Refresh list
+          </Button>
+        </Box>
+      )}
+      <Box render={<div {...stylex.props(styles.actions)} />}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={!plan.data.date || plan.processing || disabled}
+          loading={plan.processing}
+        >
+          Save planned date
+        </Button>
+        {post.planned_date && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={clearPlan}
+            disabled={plan.processing || disabled}
+          >
+            Clear planned date
+          </Button>
+        )}
+      </Box>
+    </Box>
+  )
+}
+
 export function PostCard({
   path,
   post,
@@ -442,6 +538,12 @@ export function PostCard({
   editing: boolean
 }) {
   const form = useForm({ revision: post.revision })
+
+  const plan = useForm({
+    revision: post.revision,
+    date: post.planned_date ?? "",
+  })
+
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const url = `${path}/${encodeURIComponent(post.id)}`
@@ -474,6 +576,16 @@ export function PostCard({
         <Text tone="muted">{Array.from(post.body).length} characters</Text>
       </Box>
       <Box render={<p {...stylex.props(styles.postBody)} />}>{post.body}</Box>
+      {post.status === "draft" && (
+        <PlanForm
+          post={post}
+          url={url}
+          plan={plan}
+          disabled={form.processing || editing}
+          refresh={refresh}
+          refreshing={refreshing}
+        />
+      )}
       <Box render={<div {...stylex.props(styles.actions)} />}>
         {post.status === "draft" ? (
           <>
@@ -481,7 +593,7 @@ export function PostCard({
               type="button"
               variant="outline"
               onClick={edit}
-              disabled={form.processing || editing}
+              disabled={form.processing || plan.processing || editing}
             >
               Edit
             </Button>
@@ -489,7 +601,7 @@ export function PostCard({
               type="button"
               variant="ghost"
               onClick={duplicate}
-              disabled={form.processing}
+              disabled={form.processing || plan.processing}
             >
               <CopyIcon aria-hidden="true" /> Duplicate
             </Button>
@@ -506,7 +618,7 @@ export function PostCard({
               type="button"
               variant="ghost"
               onClick={trashPost}
-              disabled={form.processing}
+              disabled={form.processing || plan.processing}
             >
               <Trash2Icon aria-hidden="true" /> Move to trash
             </Button>
@@ -586,7 +698,11 @@ export function PostCard({
         </Box>
       )}
       <output aria-live="polite">
-        {form.processing ? "Updating draft…" : refreshing ? "Refreshing…" : ""}
+        {form.processing || plan.processing
+          ? "Updating draft…"
+          : refreshing
+            ? "Refreshing…"
+            : ""}
       </output>
     </Box>
   )

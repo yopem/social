@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
@@ -6,6 +7,13 @@ use serde_json::json;
 
 use crate::http::handlers::workspaces::owned_workspace;
 use crate::models::posting_slot::PostingSlot;
+
+#[derive(db::FromRow)]
+struct PlannedDraft {
+    id: String,
+    body: String,
+    planned_date: Date,
+}
 
 #[laravel::query]
 pub struct CalendarQuery {
@@ -55,6 +63,12 @@ pub async fn index(
         .order_by(PostingSlot::id.asc())
         .get()
         .await?;
+    let workspace_id = &workspace.id;
+    let last = first.last_of_month();
+    let mut planned = db::query!("SELECT id, substr(body, 1, 200) AS body, planned_date FROM posts WHERE workspace_id = {workspace_id} AND status = 'draft' AND planned_date BETWEEN {first} AND {last} ORDER BY planned_date, id LIMIT 201")
+        .select_as::<PlannedDraft>().await?;
+    let has_more_planned_drafts = planned.len() > 200;
+    planned.truncate(200);
     let first_weekday = first.weekday().to_sunday_zero_offset();
     let days: Vec<_> = (1..=first.days_in_month())
         .map(|day| {
@@ -64,7 +78,13 @@ pub async fn index(
                 .filter(|slot| slot.weekday == i64::from(weekday))
                 .map(|slot| &slot.time)
                 .collect();
-            json!({"date": format!("{month}-{day:02}"), "times": times})
+            let date = format!("{month}-{day:02}");
+            let planned_drafts: Vec<_> = planned
+                .iter()
+                .filter(|post| post.planned_date.day() == day)
+                .map(|post| json!({"id": post.id, "body": post.body}))
+                .collect();
+            json!({"date": date, "times": times, "plannedDrafts": planned_drafts})
         })
         .collect();
     let year = first.year();
@@ -90,6 +110,7 @@ pub async fn index(
             month,
             days,
             "firstWeekday" => first_weekday,
+            "hasMorePlannedDrafts" => has_more_planned_drafts,
             "previousMonth" => previous_month,
             "nextMonth" => next_month,
         },
