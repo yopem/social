@@ -5,14 +5,18 @@ import { StandalonePage } from "@/components/standalone-page"
 import { Box } from "@/components/ui/box"
 import { Heading } from "@/components/ui/heading"
 import { Text } from "@/components/ui/text"
+import { formatTime, useTimeFormat } from "@/lib/time-preference"
 import { tokens } from "@/styles/tokens.stylex"
 
 interface Props {
   workspace: { id: string; name: string; timezone: string }
-  month: string
+  month?: string
+  week?: string
   firstWeekday: number
-  previousMonth: string | null
-  nextMonth: string | null
+  previousMonth?: string | null
+  nextMonth?: string | null
+  previousWeek?: string | null
+  nextWeek?: string | null
   hasMorePlannedDrafts: boolean
   days: {
     date: string
@@ -31,16 +35,13 @@ const weekdays = [
   "Saturday",
 ]
 
-export function Calendar({
-  workspace,
-  month,
-  firstWeekday,
-  previousMonth,
-  nextMonth,
-  hasMorePlannedDrafts,
-  days,
-}: Props) {
+export function Calendar(props: Props) {
+  const { workspace, month, week, firstWeekday, hasMorePlannedDrafts, days } =
+    props
+
   const base = `/workspaces/${encodeURIComponent(workspace.id)}`
+  const weekly = week !== undefined
+  const timeFormat = useTimeFormat()
 
   const hasEntries = days.some(
     (day) => day.times.length > 0 || (day.plannedDrafts?.length ?? 0) > 0,
@@ -78,34 +79,7 @@ export function Calendar({
               </Text>
             )}
           </Box>
-          <Box
-            render={
-              <nav
-                aria-label="Calendar months"
-                {...stylex.props(styles.navigation)}
-              />
-            }
-          >
-            {previousMonth ? (
-              <Link
-                href={`${base}/calendar?month=${previousMonth}`}
-                {...stylex.props(styles.link)}
-              >
-                ← Previous month
-              </Link>
-            ) : (
-              <Box render={<span />} />
-            )}
-            <Heading render={<h2>{month}</h2>} />
-            {nextMonth && (
-              <Link
-                href={`${base}/calendar?month=${nextMonth}`}
-                {...stylex.props(styles.link)}
-              >
-                Next month →
-              </Link>
-            )}
-          </Box>
+          <CalendarNavigation {...props} />
           {!hasEntries && (
             <Text tone="muted">
               No active weekly posting slots.{" "}
@@ -117,7 +91,9 @@ export function Calendar({
           <Box
             render={
               <ol
-                aria-label={`Days in ${month}`}
+                aria-label={
+                  weekly ? `Days in week of ${week}` : `Days in ${month}`
+                }
                 {...stylex.props(styles.days)}
               />
             }
@@ -135,12 +111,12 @@ export function Calendar({
                 <Text variant="label">
                   <time dateTime={day.date}>
                     {weekdays[(firstWeekday + index) % 7]}{" "}
-                    {Number(day.date.slice(-2))}
+                    {weekly ? day.date : Number(day.date.slice(-2))}
                   </time>
                 </Text>
                 {day.times.map((time) => (
                   <Text key={time} size="small">
-                    {time}
+                    {formatTime(time, timeFormat)}
                   </Text>
                 ))}
                 {day.plannedDrafts?.map((draft) => (
@@ -159,6 +135,97 @@ export function Calendar({
         </Box>
       </StandalonePage>
     </>
+  )
+}
+
+export function CalendarNavigation(props: Props) {
+  const {
+    workspace,
+    month,
+    week,
+    previousMonth,
+    nextMonth,
+    previousWeek,
+    nextWeek,
+  } = props
+
+  const base = `/workspaces/${encodeURIComponent(workspace.id)}`
+  const weekly = week !== undefined
+  const period = week ?? month
+  const previous = weekly ? previousWeek : previousMonth
+  const next = weekly ? nextWeek : nextMonth
+  const parameter = weekly ? "week" : "month"
+
+  return (
+    <>
+      <CalendarViewLinks {...props} />
+      {weekly && <Text tone="muted">Weeks start on Sunday.</Text>}
+      <Box
+        render={
+          <nav
+            aria-label={weekly ? "Calendar weeks" : "Calendar months"}
+            {...stylex.props(styles.navigation)}
+          />
+        }
+      >
+        {previous ? (
+          <Link
+            href={`${base}/calendar?${parameter}=${previous}`}
+            {...stylex.props(styles.link)}
+          >
+            ← Previous {weekly ? "week" : "month"}
+          </Link>
+        ) : (
+          <Box render={<span />} />
+        )}
+        <Heading render={<h2>{weekly ? `Week of ${period}` : period}</h2>} />
+        {next && (
+          <Link
+            href={`${base}/calendar?${parameter}=${next}`}
+            {...stylex.props(styles.link)}
+          >
+            Next {weekly ? "week" : "month"} →
+          </Link>
+        )}
+      </Box>
+    </>
+  )
+}
+
+export function CalendarViewLinks({
+  workspace,
+  month,
+  week,
+  firstWeekday,
+  days,
+}: Props) {
+  const base = `/workspaces/${encodeURIComponent(workspace.id)}`
+  const weekly = week !== undefined
+  const weekStart = weekly ? week : days[(7 - firstWeekday) % 7]?.date
+
+  return (
+    <Box
+      render={
+        <nav aria-label="Calendar view" {...stylex.props(styles.navigation)} />
+      }
+    >
+      <Link
+        href={`${base}/calendar?month=${(month ?? week)?.slice(0, 7)}`}
+        aria-current={!weekly ? "page" : undefined}
+        {...stylex.props(styles.link)}
+      >
+        Month
+      </Link>
+      {weekStart && (
+        <Link
+          href={`${base}/calendar?week=${weekStart}`}
+          aria-current={weekly ? "page" : undefined}
+          {...stylex.props(styles.link)}
+        >
+          Week
+        </Link>
+      )}
+    </Box>
   )
 }
 
