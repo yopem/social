@@ -136,6 +136,14 @@ export function Dashboard({
                 </Text>
               </Box>
               <Box render={<li />}>
+                <Link
+                  href={`/workspaces/${encodeURIComponent(workspace.id)}/slots`}
+                  {...stylex.props(styles.link)}
+                >
+                  Manage weekly posting slots
+                </Link>
+              </Box>
+              <Box render={<li />}>
                 <Text>Publishing connection: Not available yet</Text>
               </Box>
             </Box>
