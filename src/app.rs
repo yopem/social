@@ -17,6 +17,7 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .routes(|route| {
+                    route.get("/health", async || "OK");
                     route.get("/ready", readiness::show);
                     route.view("/offline.html", "offline");
                 })

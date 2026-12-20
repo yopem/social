@@ -27,6 +27,11 @@ async fn readiness_and_liveness_allow_guests_when_database_is_available(app: App
         .assert_ok()
         .assert_header_missing("location")
         .assert_header_missing("set-cookie");
+    app.get("/health")
+        .await
+        .assert_ok()
+        .assert_header_missing("location")
+        .assert_header_missing("set-cookie");
     app.get("/up").await.assert_ok().assert_header_missing("location");
 }
 
@@ -41,6 +46,11 @@ async fn readiness_fails_safely_without_database_and_liveness_stays_up(app: Appl
         .assert_header_missing("set-cookie")
         .assert_dont_see("private-secret")
         .assert_dont_see("127.0.0.1");
+    app.get("/health")
+        .await
+        .assert_ok()
+        .assert_header_missing("location")
+        .assert_header_missing("set-cookie");
     app.get("/up").await.assert_ok().assert_header_missing("location");
 }
 

@@ -68,7 +68,7 @@ docker compose run --rm --no-deps app migrate
 docker compose up -d --wait app worker scheduler
 ```
 
-Open `APP_URL`. Only the HTTP port binds to host loopback. Check `/up`
+Open `APP_URL`. Only the HTTP port binds to host loopback. Check `/health` or `/up`
 for liveness and `/ready` for database access. Run `docker compose down` to
 stop the services and keep the database volume.
 
