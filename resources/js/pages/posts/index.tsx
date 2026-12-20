@@ -37,6 +37,7 @@ import { tokens } from "@/styles/tokens.stylex"
 import type { SaveRequest } from "./autosave"
 
 import { DraftAutosave } from "./autosave"
+import { LiveTextLimits } from "./text-limits"
 
 interface Workspace {
   id: string
@@ -451,6 +452,7 @@ export function Editor({
         )}
         <SaveStatus state={state} refreshing={refreshing} />
       </Box>
+      <LiveTextLimits body={state.body} />
     </Box>
   )
 }
