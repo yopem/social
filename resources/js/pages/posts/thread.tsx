@@ -15,6 +15,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { useEventCallback } from "@/hooks/use-event-callback"
 import { tokens } from "@/styles/tokens.stylex"
 
+import {
+  followUpByteLimit,
+  followUpBytes,
+  followUpLimit,
+  splitFollowUps,
+} from "./thread-paste"
+
 interface Props {
   workspaceId: string
   postId: string
@@ -31,16 +38,27 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
   const formRef = useRef<HTMLFormElement>(null)
   const [requestError, setRequestError] = useState("")
 
-  const byteCounts = form.data.replies.map(
-    (reply) => new TextEncoder().encode(reply).length,
-  )
+  const byteCounts = form.data.replies.map(followUpBytes)
 
-  const overLimit = byteCounts.some((count) => count > 10000)
+  const overLimit = byteCounts.some((count) => count > followUpByteLimit)
+
+  const appendReplies = useEventCallback((replies: string[]) => {
+    const addedKeys = replies.map(() => nextKey.current++)
+
+    form.clearErrors()
+    form.setData("replies", [...form.data.replies, ...replies])
+    setKeys([...keys, ...addedKeys])
+  })
 
   const submit = useEventCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (form.processing || overLimit || form.data.replies.length > 24) return
+    if (
+      form.processing ||
+      overLimit ||
+      form.data.replies.length > followUpLimit
+    )
+      return
 
     setRequestError("")
     form.put(action, {
@@ -126,8 +144,7 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
         )
         setKeys(keys.filter((_, i) => i !== index))
       } else if (action === "add") {
-        form.setData("replies", [...form.data.replies, ""])
-        setKeys([...keys, nextKey.current++])
+        appendReplies([""])
       }
     },
   )
@@ -158,11 +175,16 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
             Add ordered text follow-ups to this post. Compatibility checks
             include each saved entry. Shared previews show only the first entry.
           </Text>
+          <PasteFollowUps
+            available={followUpLimit - form.data.replies.length}
+            disabled={form.processing}
+            onAppend={appendReplies}
+          />
           <Box render={<form ref={formRef} onSubmit={submit} />}>
             <Stack>
               {form.data.replies.map((reply, index) => {
                 const error = form.errors[`replies.${index}`]
-                const tooLong = byteCounts[index] > 10000
+                const tooLong = byteCounts[index] > followUpByteLimit
                 const id = `reply-${keys[index]}`
 
                 return (
@@ -188,7 +210,7 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
                         id={`${id}-help`}
                         tone={tooLong ? "destructive" : "muted"}
                       >
-                        {byteCounts[index]} / 10000 UTF-8 bytes
+                        {byteCounts[index]} / {followUpByteLimit} UTF-8 bytes
                         {tooLong ? "; over limit" : ""}
                       </Text>
                       {error && (
@@ -245,15 +267,17 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
               <Button
                 type="button"
                 variant="outline"
-                disabled={form.processing || form.data.replies.length >= 24}
+                disabled={
+                  form.processing || form.data.replies.length >= followUpLimit
+                }
                 onClick={clickControl}
                 data-action="add"
               >
                 Add follow-up
               </Button>
               <Text tone="muted">
-                {form.data.replies.length} / 24 follow-ups. Remove all
-                follow-ups to clear them.
+                {form.data.replies.length} / {followUpLimit} follow-ups. Remove
+                all follow-ups to clear them.
               </Text>
               {Object.entries(form.errors)
                 .filter(([key]) => !/^replies\.\d+$/.test(key))
@@ -270,7 +294,9 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
               <Button
                 type="submit"
                 disabled={
-                  form.processing || overLimit || form.data.replies.length > 24
+                  form.processing ||
+                  overLimit ||
+                  form.data.replies.length > followUpLimit
                 }
                 loading={form.processing}
               >
@@ -285,6 +311,78 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
 }
 
 export { PostThread as default }
+
+export function PasteFollowUps({
+  available,
+  disabled,
+  onAppend,
+}: {
+  available: number
+  disabled: boolean
+  onAppend: (replies: string[]) => void
+}) {
+  const [text, setText] = useState("")
+  const [error, setError] = useState("")
+  const [status, setStatus] = useState("")
+
+  const changeText = useEventCallback(
+    (event: ChangeEvent<HTMLTextAreaElement>) => {
+      setText(event.currentTarget.value)
+      setError("")
+      setStatus("")
+    },
+  )
+
+  const add = useEventCallback((event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const batch = splitFollowUps(text, available)
+
+    if (batch.error !== undefined) {
+      setError(batch.error)
+
+      return
+    }
+
+    onAppend(batch.replies)
+    setText("")
+    setError("")
+    setStatus(
+      `Added ${batch.replies.length} to the list. Save to keep these changes.`,
+    )
+  })
+
+  return (
+    <Box render={<form onSubmit={add} />}>
+      <Stack>
+        <Label htmlFor="follow-up-paste">Paste multiple follow-ups</Label>
+        <Text id="follow-up-paste-help" tone="muted">
+          Leave a blank line between follow-ups. Review the list before you
+          save.
+        </Text>
+        <Textarea
+          id="follow-up-paste"
+          value={text}
+          disabled={disabled}
+          aria-invalid={Boolean(error)}
+          aria-describedby={`follow-up-paste-help${error ? " follow-up-paste-error" : ""}`}
+          onChange={changeText}
+        />
+        {error && (
+          <Text id="follow-up-paste-error" tone="destructive" role="alert">
+            {error}
+          </Text>
+        )}
+        <Box>
+          <Button type="submit" variant="outline" disabled={disabled}>
+            Add to follow-ups
+          </Button>
+        </Box>
+        <output aria-live="polite">{status}</output>
+      </Stack>
+    </Box>
+  )
+}
 
 const styles = stylex.create({
   controls: { display: "flex", flexWrap: "wrap", gap: "0.5rem" },
