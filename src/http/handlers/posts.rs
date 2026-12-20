@@ -31,17 +31,32 @@ pub struct PostRevision {
     pub revision: i64,
 }
 
-pub async fn index(session: Session, Params(workspace_id): Params<String>) -> laravel::Result<impl IntoResponse> {
+#[laravel::query]
+pub struct PostList {
+    #[validate(max_length(255))]
+    pub created: Option<String>,
+}
+
+pub async fn index(
+    session: Session,
+    Params(workspace_id): Params<String>,
+    Query(query): Query<PostList>,
+) -> laravel::Result<impl IntoResponse> {
     let workspace = owned_workspace(&session, workspace_id).await?;
     let posts = Post::query()
         .filter(Post::workspace_id.eq(workspace.id.clone()))
         .order_by(Post::id.asc())
         .get()
         .await?;
-    Ok(inertia::render("posts/index", props! { workspace, posts })
-        .without_ssr()
-        .encrypt_history(true)
-        .with_header("cache-control", "no-store"))
+    let created = query
+        .created
+        .filter(|id| posts.iter().any(|post| post.id == *id && post.status == "draft"));
+    Ok(
+        inertia::render("posts/index", props! { workspace, posts, "createdPostId" => created })
+            .without_ssr()
+            .encrypt_history(true)
+            .with_header("cache-control", "no-store"),
+    )
 }
 
 pub async fn store(
@@ -59,7 +74,8 @@ pub async fn store(
         ..input
     })
     .await?;
-    Ok(list_redirect(&workspace.id))
+    // Keep the new ID with this redirect. Concurrent tabs share the same session.
+    Ok(Redirect::to(format!("/workspaces/{}/posts?created={id}", workspace.id)))
 }
 
 pub async fn update(

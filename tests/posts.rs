@@ -24,17 +24,27 @@ async fn draft_lifecycle_keeps_trash_in_list(app: Application) -> laravel::Resul
         .await;
     let workspace = Workspace::query().first().await?.expect("workspace");
     let list = format!("/workspaces/{}/posts", workspace.id);
-    app.post(&list)
-        .form([("body", "First draft")])
-        .await
-        .assert_redirect_to(&list);
+    let response = app.post(&list).form([("body", "First draft")]).await;
     let post = Post::query().first().await?.expect("post");
+    let created = format!("{list}?created={}", post.id);
+    response.assert_redirect_to(&created);
+    app.get(&created)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("createdPostId", &post.id);
+    app.get(format!("{list}?created=missing"))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("createdPostId", json!(null));
     let url = format!("{list}/{}", post.id);
     app.get(&list)
         .await
         .assert_ok()
         .assert_inertia()
         .component("posts/index")
+        .equals("createdPostId", json!(null))
         .equals("workspace.id", &workspace.id)
         .equals("workspace.name", "Studio")
         .equals("workspace.timezone", "UTC")
