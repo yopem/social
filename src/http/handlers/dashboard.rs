@@ -3,7 +3,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
-use crate::http::handlers::workspaces::owned_workspace;
+use crate::http::handlers::workspaces::{LAST_WORKSPACE_ID, owned_workspace};
 use crate::models::{post::Post, posting_slot::PostingSlot, workspace::Workspace};
 
 #[laravel::input]
@@ -52,6 +52,7 @@ pub async fn show(session: Session, Params(id): Params<String>) -> laravel::Resu
         "dismissed": dismissed,
     });
 
+    session.put(LAST_WORKSPACE_ID, &workspace.id);
     Ok(inertia::render(
         "dashboard",
         props! {

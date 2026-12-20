@@ -46,6 +46,125 @@ async fn local_workspace_can_be_created_listed_and_updated(app: Application) -> 
 }
 
 #[laravel::test(app = auth_off)]
+async fn last_workspace_is_session_scoped_and_excludes_trash(app: Application) -> laravel::Result<()> {
+    app.post("/workspaces")
+        .form([("name", "Studio"), ("timezone", "UTC")])
+        .await;
+    let workspace = Workspace::query().first().await?.expect("workspace");
+    let url = format!("/workspaces/{}", workspace.id);
+
+    app.get("/workspaces")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", json!(null));
+    app.get("/workspaces")
+        .with_session(json!({"last_workspace_id": "missing"}))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", json!(null));
+    let dashboard = app.get(&url).await;
+    dashboard
+        .assert_ok()
+        .assert_session_has("last_workspace_id", &workspace.id);
+    app.get("/workspaces")
+        .with_cookies_from(&dashboard)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", &workspace.id);
+    app.get("/workspaces")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", json!(null));
+
+    app.post("/workspaces")
+        .form([("name", "Second"), ("timezone", "UTC")])
+        .await;
+    let second = Workspace::query()
+        .filter(Workspace::name.eq("Second"))
+        .first()
+        .await?
+        .expect("second workspace");
+    let second_url = format!("/workspaces/{}", second.id);
+    let second_dashboard = app.get(&second_url).with_cookies_from(&dashboard).await;
+    second_dashboard
+        .assert_ok()
+        .assert_session_has("last_workspace_id", &second.id);
+    app.get("/workspaces")
+        .with_cookies_from(&second_dashboard)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", &second.id);
+
+    app.post(format!("{second_url}/trash"))
+        .with_cookies_from(&second_dashboard)
+        .await
+        .assert_redirect_to("/workspaces");
+    app.get("/workspaces")
+        .with_cookies_from(&second_dashboard)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", json!(null));
+    let denied = app
+        .get(&second_url)
+        .with_session(json!({"last_workspace_id": "previous"}))
+        .await;
+    denied
+        .assert_not_found()
+        .assert_session_has("last_workspace_id", "previous");
+    Ok(())
+}
+
+#[laravel::test(app = auth_on)]
+async fn last_workspace_never_crosses_owner_scope(app: Application) -> laravel::Result<()> {
+    let owner = json!({"yopem_subject": "owner"});
+    let other = json!({"yopem_subject": "other"});
+    app.post("/workspaces")
+        .with_session(owner.clone())
+        .form([("name", "Private"), ("timezone", "UTC")])
+        .await;
+    let workspace = Workspace::query().first().await?.expect("workspace");
+    let url = format!("/workspaces/{}", workspace.id);
+    let dashboard = app.get(&url).with_session(owner).await;
+    dashboard
+        .assert_ok()
+        .assert_session_has("last_workspace_id", &workspace.id);
+    app.get("/workspaces")
+        .with_cookies_from(&dashboard)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", &workspace.id);
+
+    let other_with_stale_id = json!({"yopem_subject": "other", "last_workspace_id": workspace.id});
+    app.get("/workspaces")
+        .with_session(other_with_stale_id.clone())
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lastWorkspaceId", json!(null));
+    let denied = app
+        .get(&url)
+        .with_session(json!({"yopem_subject": "other", "last_workspace_id": "previous"}))
+        .await;
+    denied
+        .assert_not_found()
+        .assert_session_has("last_workspace_id", "previous");
+    app.get(&url)
+        .with_session(other)
+        .await
+        .assert_not_found()
+        .assert_session_missing("last_workspace_id");
+    app.get(&url).await.assert_redirect_to("/auth/login");
+    Ok(())
+}
+
+#[laravel::test(app = auth_off)]
 async fn invalid_workspace_input_does_not_write(app: Application) {
     for (name, timezone) in [("", "UTC"), ("Valid", "not/a-timezone"), ("Valid", "")] {
         app.post("/workspaces")

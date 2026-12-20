@@ -9,6 +9,8 @@ use crate::config::accounts::Accounts;
 use crate::models::workspace::Workspace;
 use crate::services::accounts::SESSION_SUBJECT;
 
+pub(super) const LAST_WORKSPACE_ID: &str = "last_workspace_id";
+
 #[laravel::input(fills = Workspace)]
 #[validate(anyone)]
 pub struct WorkspaceInput {
@@ -48,10 +50,19 @@ pub async fn index(session: Session) -> laravel::Result<impl IntoResponse> {
         .order_by(Workspace::id.asc())
         .get()
         .await?;
-    Ok(inertia::render("workspaces", props! { workspaces })
-        .without_ssr()
-        .encrypt_history(true)
-        .with_header("cache-control", "no-store"))
+    let last_workspace_id: Option<String> = session.get(LAST_WORKSPACE_ID);
+    let last_workspace_id = last_workspace_id.filter(|id| {
+        workspaces
+            .iter()
+            .any(|workspace| workspace.id == *id && workspace.status == "active")
+    });
+    Ok(inertia::render(
+        "workspaces",
+        props! { workspaces, "lastWorkspaceId" => last_workspace_id },
+    )
+    .without_ssr()
+    .encrypt_history(true)
+    .with_header("cache-control", "no-store"))
 }
 
 pub async fn store(session: Session, Valid(input): Valid<WorkspaceInput>) -> laravel::Result<Redirect> {

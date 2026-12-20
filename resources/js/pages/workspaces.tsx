@@ -35,6 +35,7 @@ interface Workspace {
 
 interface Props {
   workspaces: Workspace[]
+  lastWorkspaceId: string | null
 }
 
 export function WorkspaceForm({ workspace }: { workspace?: Workspace }) {
@@ -300,7 +301,7 @@ export function WorkspaceLifecycle({
   )
 }
 
-export function Workspaces({ workspaces }: Props) {
+export function Workspaces({ workspaces, lastWorkspaceId }: Props) {
   const hasActiveWorkspace = workspaces.some(
     (workspace) => workspace.status === "active",
   )
@@ -321,6 +322,14 @@ export function Workspaces({ workspaces }: Props) {
             xstyle={standaloneStyles.title}
           />
           <Text tone="muted">Create and manage your workspaces.</Text>
+          {lastWorkspaceId && (
+            <Link
+              href={`/workspaces/${encodeURIComponent(lastWorkspaceId)}`}
+              {...stylex.props(styles.link)}
+            >
+              Continue to last workspace
+            </Link>
+          )}
           <Box
             render={
               <section
