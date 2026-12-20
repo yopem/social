@@ -2,7 +2,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, analytics, dashboard, post_shares, posts, service_worker, session, site_index, welcome, workspaces,
+    account, analytics, dashboard, post_shares, posting_slots, posts, service_worker, session, site_index, welcome,
+    workspaces,
 };
 use crate::http::middleware::{require_account, workspace_access};
 
@@ -41,6 +42,8 @@ pub fn routes(route: &mut Router) {
         .prefix("/workspaces/{workspace}")
         .middleware(workspace_access)
         .group(|route| {
+            route.get("/slots", posting_slots::index);
+            route.post("/slots", posting_slots::store);
             route.get("/posts", posts::index);
             route.post("/posts", posts::store);
             route.patch("/posts/{post}", posts::update);
@@ -52,6 +55,19 @@ pub fn routes(route: &mut Router) {
             route.post("/posts/{post}/shares", post_shares::store);
             route.delete("/posts/{post}/shares/{share}", post_shares::destroy);
         });
+    route
+        .prefix("/slots/{slot}")
+        .middleware(workspace_access)
+        .group(|route| {
+            route.post("/trash", posting_slots::trash);
+            route.post("/restore", posting_slots::restore);
+        });
+    route
+        .patch("/slots/{slot}", posting_slots::update)
+        .middleware(workspace_access);
+    route
+        .delete("/slots/{slot}", posting_slots::destroy)
+        .middleware(workspace_access);
     route
         .get("/auth/login", session::create)
         .middleware(Throttle::per_minute(12).bucket("oidc-login"));
