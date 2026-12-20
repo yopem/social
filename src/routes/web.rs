@@ -2,8 +2,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, analytics, calendar, dashboard, post_checks, post_shares, posting_slots, posts, search, service_worker,
-    session, site_index, welcome, workspaces,
+    account, analytics, calendar, dashboard, post_checks, post_shares, post_threads, posting_slots, posts, search,
+    service_worker, session, site_index, welcome, workspaces,
 };
 use crate::http::middleware::{require_account, workspace_access};
 
@@ -59,6 +59,8 @@ pub fn routes(route: &mut Router) {
             route.post("/posts/{post}/restore", posts::restore);
             route.delete("/posts/{post}", posts::destroy);
             route.get("/posts/{post}/check", post_checks::show);
+            route.get("/posts/{post}/thread", post_threads::show);
+            route.put("/posts/{post}/thread", post_threads::update);
             route.get("/posts/{post}/shares", post_shares::index);
             route.post("/posts/{post}/shares", post_shares::store);
             route.delete("/posts/{post}/shares/{share}", post_shares::destroy);

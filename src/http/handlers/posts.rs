@@ -103,8 +103,15 @@ pub async fn duplicate(
     let id = id.to_string();
     let revision = input.revision;
     let workspace_id = &workspace.id;
-    let inserted = db::query!("INSERT INTO posts (id, workspace_id, body, status, revision, created_at, updated_at) SELECT {id}, workspace_id, body, 'draft', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM posts WHERE id = {post_id} AND workspace_id = {workspace_id} AND revision = {revision} FOR UPDATE RETURNING id")
-        .insert_returning().await?;
+    let inserted = db::transaction(async |tx| {
+        let inserted = db::query!(tx, "INSERT INTO posts (id, workspace_id, body, status, revision, created_at, updated_at) SELECT {id}, workspace_id, body, 'draft', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM posts WHERE id = {post_id} AND workspace_id = {workspace_id} AND revision = {revision} FOR UPDATE RETURNING id")
+            .insert_returning().await?;
+        if inserted.is_some() {
+            db::query!(tx, "INSERT INTO post_replies (post_id, position, body) SELECT {id}, position, body FROM post_replies WHERE post_id = {post_id}")
+                .insert().await?;
+        }
+        Ok(inserted)
+    }).await?;
     ensure_changed(u64::from(inserted.is_some()), workspace_id, &post_id).await?;
     Ok(list_redirect(workspace_id))
 }
@@ -155,7 +162,7 @@ async fn change_status(
     Ok(list_redirect(workspace_id))
 }
 
-async fn ensure_changed(changed: u64, workspace_id: &str, post_id: &str) -> laravel::Result<()> {
+pub(super) async fn ensure_changed(changed: u64, workspace_id: &str, post_id: &str) -> laravel::Result<()> {
     if changed == 0 {
         let post = Post::query()
             .filter(Post::workspace_id.eq(workspace_id.to_owned()) & Post::id.eq(post_id.to_owned()))
