@@ -360,13 +360,22 @@ export function Workspaces({ workspaces }: Props) {
                         : workspace.status}
                     </Text>
                     {workspace.status === "active" && (
-                      <Link
-                        href={`/workspaces/${encodeURIComponent(workspace.id)}/posts`}
-                        aria-label={`Open posts for ${workspace.name}`}
-                        {...stylex.props(styles.link)}
-                      >
-                        Open posts
-                      </Link>
+                      <>
+                        <Link
+                          href={`/workspaces/${encodeURIComponent(workspace.id)}`}
+                          aria-label={`Open dashboard for ${workspace.name}`}
+                          {...stylex.props(styles.link)}
+                        >
+                          Open dashboard
+                        </Link>
+                        <Link
+                          href={`/workspaces/${encodeURIComponent(workspace.id)}/posts`}
+                          aria-label={`Open posts for ${workspace.name}`}
+                          {...stylex.props(styles.link)}
+                        >
+                          Open posts
+                        </Link>
+                      </>
                     )}
                     {workspace.status === "active" && (
                       <WorkspaceForm
