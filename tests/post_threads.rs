@@ -30,10 +30,12 @@ async fn thread_replacement_duplicate_and_delete(app: Application) -> laravel::R
     app.get(&url)
         .await
         .assert_ok()
+        .assert_header("cache-control", "no-store")
         .assert_inertia()
         .component("posts/thread")
         .equals("workspaceId", &workspace.id)
         .equals("postId", &post.id)
+        .equals("firstEntry", "First")
         .equals("revision", 1)
         .equals("replies", json!([]));
     app.put(&url)
@@ -44,6 +46,7 @@ async fn thread_replacement_duplicate_and_delete(app: Application) -> laravel::R
         .await
         .assert_ok()
         .assert_inertia()
+        .equals("firstEntry", "First")
         .equals("revision", 2)
         .equals("replies", json!(["Second", "Third"]));
     app.put(&url)

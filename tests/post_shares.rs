@@ -48,6 +48,10 @@ async fn shares_show_current_draft_and_revoke_independently(app: Application) ->
     app.patch(&post_url)
         .form([("body", "Updated"), ("revision", "1")])
         .await;
+    app.put(format!("{post_url}/thread"))
+        .json(json!({"revision": 2, "replies": ["Private follow-up"]}))
+        .await
+        .assert_redirect();
     app.get(&preview)
         .await
         .assert_ok()
@@ -56,16 +60,18 @@ async fn shares_show_current_draft_and_revoke_independently(app: Application) ->
         .assert_header("referrer-policy", "no-referrer")
         .assert_inertia()
         .component("preview")
-        .equals("body", "Updated");
+        .equals("body", "Updated")
+        .missing("replies")
+        .missing("entries");
     app.delete(format!("{shares}/{}", records[0].id))
         .await
         .assert_redirect_to(&shares);
     app.get(&preview).await.assert_not_found();
     app.get(format!("/preview/{}", records[1].id)).await.assert_ok();
-    app.post(format!("{post_url}/trash")).form([("revision", "2")]).await;
+    app.post(format!("{post_url}/trash")).form([("revision", "3")]).await;
     app.get(format!("/preview/{}", records[1].id)).await.assert_not_found();
     app.post(&shares).await.assert_not_found();
-    app.delete(&post_url).form([("revision", "3")]).await;
+    app.delete(&post_url).form([("revision", "4")]).await;
     app.assert_database_missing("post_shares", json!({"id": records[1].id}))
         .await;
     app.get(format!("/preview/{}", records[1].id)).await.assert_not_found();

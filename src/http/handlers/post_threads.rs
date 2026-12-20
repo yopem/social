@@ -14,8 +14,9 @@ pub struct UpdateThread {
 }
 
 #[derive(db::FromRow)]
-struct ThreadRevision {
+struct ThreadDraft {
     revision: i64,
+    body: String,
 }
 
 #[derive(db::FromRow)]
@@ -29,19 +30,23 @@ pub async fn show(
 ) -> laravel::Result<impl IntoResponse> {
     let workspace = owned_workspace(&session, workspace_id).await?;
     let workspace_id = &workspace.id;
-    let (revision, replies) = db::transaction(async |tx| {
-        let post = db::query!(tx, "SELECT revision FROM posts WHERE id = {post_id} AND workspace_id = {workspace_id} AND status = 'draft' FOR SHARE")
-            .select_one_as::<ThreadRevision>().await?
+    let (draft, replies) = db::transaction(async |tx| {
+        let draft = db::query!(tx, "SELECT revision, body FROM posts WHERE id = {post_id} AND workspace_id = {workspace_id} AND status = 'draft' FOR SHARE")
+            .select_one_as::<ThreadDraft>().await?
             .ok_or_else(|| laravel::abort(404))?;
         let replies = db::query!(tx, "SELECT body FROM post_replies WHERE post_id = {post_id} ORDER BY position")
             .select_as::<Reply>().await?
             .into_iter().map(|reply| reply.body).collect::<Vec<_>>();
-        Ok((post.revision, replies))
+        Ok((draft, replies))
     }).await?;
     Ok(inertia::render(
         "posts/thread",
         props! {
-            "workspaceId" => workspace.id, "postId" => post_id, revision, replies
+            "workspaceId" => workspace.id,
+            "postId" => post_id,
+            "revision" => draft.revision,
+            "firstEntry" => draft.body,
+            replies
         },
     )
     .without_ssr()

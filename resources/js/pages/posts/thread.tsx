@@ -26,10 +26,17 @@ interface Props {
   workspaceId: string
   postId: string
   revision: number
+  firstEntry: string
   replies: string[]
 }
 
-export function PostThread({ workspaceId, postId, revision, replies }: Props) {
+export function PostThread({
+  workspaceId,
+  postId,
+  revision,
+  firstEntry,
+  replies,
+}: Props) {
   const posts = `/workspaces/${encodeURIComponent(workspaceId)}/posts`
   const action = `${posts}/${encodeURIComponent(postId)}/thread`
   const form = useForm({ revision, replies })
@@ -175,6 +182,11 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
             Add ordered text follow-ups to this post. Compatibility checks
             include each saved entry. Shared previews show only the first entry.
           </Text>
+          <ThreadPreview
+            firstEntry={firstEntry}
+            replies={form.data.replies}
+            replyKeys={keys}
+          />
           <PasteFollowUps
             available={followUpLimit - form.data.replies.length}
             disabled={form.processing}
@@ -312,6 +324,44 @@ export function PostThread({ workspaceId, postId, revision, replies }: Props) {
 
 export { PostThread as default }
 
+export function ThreadPreview({
+  firstEntry,
+  replies,
+  replyKeys,
+}: {
+  firstEntry: string
+  replies: string[]
+  replyKeys: number[]
+}) {
+  return (
+    <Box render={<details />}>
+      <summary>Private thread preview</summary>
+      <Stack>
+        <Text tone="muted">
+          This preview includes unsaved follow-ups. It does not show how a
+          platform will render the thread.
+        </Text>
+        <Box render={<ol {...stylex.props(styles.previewList)} />}>
+          <Box render={<li />}>
+            <Text variant="label">First entry</Text>
+            <Box render={<p {...stylex.props(styles.previewBody)} />}>
+              {firstEntry}
+            </Box>
+          </Box>
+          {replies.map((body, index) => (
+            <Box key={replyKeys[index]} render={<li />}>
+              <Text variant="label">Follow-up {index + 1}</Text>
+              <Box render={<p {...stylex.props(styles.previewBody)} />}>
+                {body.trim() ? body : "No text yet."}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      </Stack>
+    </Box>
+  )
+}
+
 export function PasteFollowUps({
   available,
   disabled,
@@ -387,4 +437,6 @@ export function PasteFollowUps({
 const styles = stylex.create({
   controls: { display: "flex", flexWrap: "wrap", gap: "0.5rem" },
   link: { color: tokens["--foreground"], textDecorationLine: "underline" },
+  previewBody: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+  previewList: { display: "grid", gap: "1rem" },
 })
