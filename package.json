@@ -49,7 +49,7 @@
     "nodemon": "^3.1.14",
     "react-doctor": "^0.9.23",
     "vite-plugin-pwa": "^2.0.0",
-    "vite-plus": "^1.10.0"
+    "vite-plus": "catalog:"
   },
   "engines": {
     "node": "24.24.0"
