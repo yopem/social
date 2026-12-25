@@ -907,6 +907,12 @@ contract before implementation.
 
 ## Code conventions
 
+### Rust file names
+
+- Use `snake_case` for `.rs` file names and Rust module directory names.
+  Use `user_profile.rs`, not `user-profile.rs`. Cargo package names can
+  still use `kebab-case`.
+
 ### Types, declarations, and imports
 
 - Keep type safety. Do not use `any`, `as any`, or `as unknown as`. Use accurate
