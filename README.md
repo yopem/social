@@ -165,4 +165,5 @@ artifacts. Use a disposable test database for HTTP tests.
 
 ## License
 
-[AGPL-3.0-only](LICENSE). The Laravel starter retains its [MIT notice](LICENSE.md).
+[GNU Affero General Public License v3.0 or later](LICENSE)
+(`AGPL-3.0-or-later`).
