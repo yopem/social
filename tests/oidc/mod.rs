@@ -32,9 +32,9 @@ fn application() -> Application {
         .with_envs([
             ("APP_URL", "https://social.test"),
             ("AUTH_MODE", "true"),
-            ("TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTID", CLIENT_ID),
-            ("TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTSECRET", CLIENT_SECRET),
-            ("TINYAUTH_OIDC_REDIRECTURI", CALLBACK),
+            ("OIDC_CLIENTS_CLIENT_ID", CLIENT_ID),
+            ("OIDC_CLIENTS_CLIENT_SECRET", CLIENT_SECRET),
+            ("OIDC_REDIRECT_URI", CALLBACK),
         ])
         .create()
 }

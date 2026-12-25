@@ -21,7 +21,7 @@ Run Social on a trusted network or require sign-in through Yopem Accounts.
 - **Frontend**: Inertia.js v3, React, and TypeScript
 - **UI**: Yopem UI and StyleX
 - **Database**: PostgreSQL
-- **Authentication**: Optional Yopem Accounts sign-in via TinyAuth OIDC
+- **Authentication**: Optional Yopem Accounts sign-in via OIDC
 - **Build tools**: Cargo, Vite Plus, and pnpm
 
 ## Prerequisites
@@ -102,10 +102,10 @@ proxy access logs and request traces. For `/preview/*`, record the route as
 network.
 
 To require sign-in for the account page, set `AUTH_MODE=true` and configure
-`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTID` and
-`TINYAUTH_OIDC_CLIENTS_SOCIAL_CLIENTSECRET` in the server environment. The
+`OIDC_CLIENTS_CLIENT_ID` and
+`OIDC_CLIENTS_CLIENT_SECRET` in the server environment. The
 Accounts registration must allow the exact value of
-`TINYAUTH_OIDC_REDIRECTURI`, such as `http://localhost:8000/auth/callback`.
+`OIDC_REDIRECT_URI`, such as `http://localhost:8000/auth/callback`.
 Do not commit client credentials.
 
 ### Analytics
