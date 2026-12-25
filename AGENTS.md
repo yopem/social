@@ -48,11 +48,10 @@
 
 ### License
 
-- For new applications, use the GNU Affero General Public License v3.0 only
-  (`AGPL-3.0-only`). Put the full text in a root `LICENSE` file and set the
-  license in the application Cargo manifest to `AGPL-3.0-only`. If the project
-  already has a frontend package license field, keep it consistent. Do not
-  create `composer.json` for a Rust application.
+- For new applications, use the GNU Affero General Public License v3.0 or later
+  (`AGPL-3.0-or-later`). Put the full text in a root `LICENSE` file and set the
+  license in `Cargo.toml` to `AGPL-3.0-or-later`. Keep existing package license
+  fields consistent.
 
 ## Readability contract
 
@@ -257,7 +256,7 @@ app at the repository root.
 ├── .env.example                         environment defaults
 ├── AGENTS.md
 ├── README.md
-├── LICENSE.md                           starter license file
+├── LICENSE                              application license
 ├── Cargo.toml
 ├── build.rs                             migration change tracking
 ├── rustfmt.toml
