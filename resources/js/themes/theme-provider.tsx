@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react"
 
+import * as stylex from "@stylexjs/stylex"
 import {
   createContext,
   useContext,
@@ -11,13 +12,12 @@ import {
 } from "react"
 
 import { useEventCallback } from "@/hooks/use-event-callback"
+import { themeMarker } from "@/styles/tokens.stylex"
 import {
   MEDIA_QUERY,
   STORAGE_KEY,
-  themeConfig,
   type ResolvedTheme,
   type Theme,
-  type ThemeConfig,
 } from "@/themes/theme"
 
 function subscribeToSystemTheme(callback: () => void) {
@@ -57,14 +57,12 @@ export interface ThemeProviderProps {
   children: ReactNode
   defaultTheme?: Theme
   storageKey?: string
-  themes?: ThemeConfig
 }
 
 export function ThemeProvider({
   children,
   defaultTheme = "system",
   storageKey = STORAGE_KEY,
-  themes = themeConfig,
 }: ThemeProviderProps) {
   const [preference, setThemeState] = useState<Theme | null>(null)
 
@@ -101,12 +99,12 @@ export function ThemeProvider({
   useLayoutEffect(() => {
     if (!ready) return
     const root = document.documentElement
-    root.classList.remove(...themes.classes.light, ...themes.classes.dark)
-    root.classList.add(...themes.classes[resolvedTheme])
-    root.dataset.theme = resolvedTheme
+    const marker = stylex.props(themeMarker).className
 
-    return () => root.classList.remove(...themes.classes[resolvedTheme])
-  }, [ready, resolvedTheme, themes])
+    if (marker) root.classList.add(marker)
+
+    root.dataset.theme = resolvedTheme
+  }, [ready, resolvedTheme])
 
   const setTheme = useEventCallback((nextTheme: Theme) => {
     try {
