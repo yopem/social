@@ -2,10 +2,6 @@ name: Rust dependency audit
 
 on:
   workflow_call:
-    inputs:
-      ignore-rsa-advisory:
-        type: boolean
-        default: false
 
 jobs:
   rust-audit:
@@ -19,13 +15,4 @@ jobs:
           cargo install cargo-audit --version 0.23.0 --locked
           --no-default-features --root "$RUNNER_TEMP/cargo-audit"
       - name: Audit dependencies
-        env:
-          IGNORE_RSA_ADVISORY: ${{ inputs.ignore-rsa-advisory }}
-        run: |
-          audit=("$RUNNER_TEMP/cargo-audit/bin/cargo-audit" audit)
-          if [[ "$IGNORE_RSA_ADVISORY" == true ]]; then
-            # OIDC verifies RSA signatures with public keys, not private keys.
-            # Remove this exception when RSA is patched.
-            audit+=(--ignore RUSTSEC-2023-0071)
-          fi
-          "${audit[@]}"
+        run: '"$RUNNER_TEMP/cargo-audit/bin/cargo-audit" audit'

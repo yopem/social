@@ -19,5 +19,3 @@ jobs:
     uses: ./.github/workflows/rust.yml
   rust-audit:
     uses: ./.github/workflows/rust-audit.yml
-    with:
-      ignore-rsa-advisory: true

@@ -1,0 +1,4 @@
+[advisories]
+# OIDC verifies RSA signatures with public keys, not private keys.
+# Remove this exception when RSA is patched.
+ignore = ["RUSTSEC-2023-0071"]

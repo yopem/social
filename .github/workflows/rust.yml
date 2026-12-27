@@ -2,13 +2,6 @@ name: Rust quality
 
 on:
   workflow_call:
-    inputs:
-      format-all:
-        type: boolean
-        default: false
-      test-target:
-        type: string
-        default: ""
 
 jobs:
   rust:
@@ -37,14 +30,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
 
       - name: Check formatting
-        env:
-          FORMAT_ALL: ${{ inputs.format-all }}
-        run: |
-          if [[ "$FORMAT_ALL" == true ]]; then
-            cargo fmt --all -- --check
-          else
-            cargo fmt --check
-          fi
+        run: cargo fmt --all -- --check
 
       - name: Test Git hooks
         run: bash scripts/git-hooks.test.sh
@@ -57,11 +43,4 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Test
-        env:
-          TEST_TARGET: ${{ inputs.test-target }}
-        run: |
-          if [[ -n "$TEST_TARGET" ]]; then
-            cargo test --locked --test "$TEST_TARGET"
-          else
-            cargo test --locked
-          fi
+        run: cargo test --locked
