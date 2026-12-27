@@ -2,8 +2,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, analytics, calendar, dashboard, post_checks, post_plans, post_shares, post_threads, posting_slots, posts,
-    search, service_worker, session, settings, site_index, welcome, workspaces,
+    account, analytics, calendar, dashboard, post_checks, post_images, post_plans, post_shares, post_threads,
+    posting_slots, posts, search, service_worker, session, settings, site_index, welcome, workspaces,
 };
 use crate::http::middleware::{require_account, workspace_access};
 
@@ -61,6 +61,13 @@ pub fn routes(route: &mut Router) {
             route.post("/posts/{post}/restore", posts::restore);
             route.delete("/posts/{post}", posts::destroy);
             route.get("/posts/{post}/check", post_checks::show);
+            route.get("/posts/{post}/images", post_images::index);
+            route
+                .post("/posts/{post}/images", post_images::store)
+                .middleware(Throttle::per_minute(12).bucket("draft-image-upload"));
+            route.get("/posts/{post}/images/{image}", post_images::show);
+            route.patch("/posts/{post}/images/{image}", post_images::update);
+            route.delete("/posts/{post}/images/{image}", post_images::destroy);
             route.get("/posts/{post}/thread", post_threads::show);
             route.put("/posts/{post}/thread", post_threads::update);
             route.get("/posts/{post}/shares", post_shares::index);

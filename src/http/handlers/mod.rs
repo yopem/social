@@ -3,6 +3,7 @@ pub mod analytics;
 pub mod calendar;
 pub mod dashboard;
 pub mod post_checks;
+pub mod post_images;
 pub mod post_plans;
 pub mod post_shares;
 pub mod post_threads;

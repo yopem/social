@@ -170,6 +170,11 @@ pub async fn update(
     Ok(list_redirect(&workspace.id))
 }
 
+#[derive(db::FromRow)]
+struct DraftImageId {
+    id: String,
+}
+
 pub async fn duplicate(
     session: Session,
     Params((workspace_id, post_id)): Params<(String, String)>,
@@ -186,6 +191,15 @@ pub async fn duplicate(
         if inserted.is_some() {
             db::query!(tx, "INSERT INTO post_replies (post_id, position, body) SELECT {id}, position, body FROM post_replies WHERE post_id = {post_id}")
                 .insert().await?;
+            let images = db::query!(tx, "SELECT id FROM post_images WHERE post_id = {post_id}")
+                .select_as::<DraftImageId>().await?;
+            for image in images {
+                let source_image = image.id;
+                let copied_image: Nanoid = Nanoid::new();
+                let copied_image = copied_image.to_string();
+                db::query!(tx, "INSERT INTO post_images (id, post_id, position, alt_text, mime_type, bytes) SELECT {copied_image}, {id}, position, alt_text, mime_type, bytes FROM post_images WHERE id = {source_image} AND post_id = {post_id}")
+                    .insert().await?;
+            }
         }
         Ok(inserted)
     }).await?;

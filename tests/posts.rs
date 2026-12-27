@@ -1,4 +1,6 @@
 use app::models::{post::Post, workspace::Workspace};
+use laravel::db;
+use laravel::http::client::Attachment;
 use laravel::testing::prelude::*;
 
 fn auth_off() -> Application {
@@ -193,5 +195,58 @@ async fn drafts_require_owned_workspace_and_matching_post(app: Application) -> l
         .assert_not_found();
     app.assert_database_has("posts", json!({"id": post.id, "body": "Private draft", "revision": 1}))
         .await;
+    Ok(())
+}
+
+#[laravel::test(app = auth_off)]
+async fn duplicate_copies_draft_images_with_independent_ids(app: Application) -> laravel::Result<()> {
+    app.post("/workspaces")
+        .form([("name", "Studio"), ("timezone", "UTC")])
+        .await;
+    let workspace = Workspace::query().first().await?.expect("workspace");
+    let posts = format!("/workspaces/{}/posts", workspace.id);
+    app.post(&posts).form([("body", "Draft")]).await;
+    let original = Post::query().first().await?.expect("original draft");
+    let images = format!("{posts}/{}/images", original.id);
+    let png: &[u8] = include_bytes!("fixtures/draft-image.png");
+    app.post(&images)
+        .attach("image", Attachment::from_data(png, "image.png"))
+        .form([("revision", "1"), ("altText", "Example image")])
+        .await
+        .assert_redirect_to(&images);
+    let original_image = db::query!("SELECT id FROM post_images WHERE post_id = {original.id}")
+        .scalar::<String>()
+        .await?
+        .expect("original image");
+    app.post(format!("{posts}/{}/duplicate", original.id))
+        .form([("revision", "2")])
+        .await
+        .assert_redirect_to(&posts);
+    let copied = Post::query()
+        .get()
+        .await?
+        .into_iter()
+        .find(|post| post.id != original.id)
+        .expect("draft copy");
+    let copied_image = db::query!("SELECT id FROM post_images WHERE post_id = {copied.id}")
+        .scalar::<String>()
+        .await?
+        .expect("image copy");
+    assert_ne!(copied_image, original_image);
+    let copied_images = format!("{posts}/{}/images", copied.id);
+    let copied_url = format!("{copied_images}/{copied_image}");
+    app.get(&copied_images).await.assert_ok().assert_inertia().equals(
+        "images",
+        json!([{"id": copied_image, "altText": "Example image", "url": copied_url}]),
+    );
+    let image = app.get(&copied_url).await;
+    image.assert_ok();
+    assert_eq!(image.bytes().as_ref(), png);
+    app.delete(&copied_url)
+        .json(json!({"revision": 1}))
+        .await
+        .assert_redirect_to(&copied_images);
+    app.get(&copied_url).await.assert_not_found();
+    app.get(format!("{images}/{original_image}")).await.assert_ok();
     Ok(())
 }

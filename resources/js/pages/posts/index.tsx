@@ -630,6 +630,9 @@ export function PostCard({
             >
               <CopyIcon aria-hidden="true" /> Duplicate
             </Button>
+            <Link href={`${url}/images`} {...stylex.props(styles.back)}>
+              Draft images
+            </Link>
             <Link href={`${url}/thread`} {...stylex.props(styles.back)}>
               Edit thread
             </Link>
@@ -674,8 +677,8 @@ export function PostCard({
                 <DialogHeader>
                   <DialogTitle>Delete this draft permanently?</DialogTitle>
                   <DialogDescription>
-                    This cannot be undone. The draft and its text will be
-                    permanently deleted.
+                    This cannot be undone. The draft, its text, and its images
+                    will be permanently deleted.
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
