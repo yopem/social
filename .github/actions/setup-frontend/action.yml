@@ -1,0 +1,14 @@
+name: Set up the frontend
+description: Set up Vite Plus and install dependencies from the lockfile.
+runs:
+  using: composite
+  steps:
+    - uses: voidzero-dev/setup-vp@v1.9.0
+      with:
+        node-version-file: .node-version
+        cache: true
+        run-install: false
+
+    - name: Install dependencies
+      shell: bash
+      run: vp install --frozen-lockfile

@@ -1,0 +1,67 @@
+name: Rust quality
+
+on:
+  workflow_call:
+    inputs:
+      format-all:
+        type: boolean
+        default: false
+      test-target:
+        type: string
+        default: ""
+
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      # Override .cargo/config.toml's shared local build-dir for rust-cache...
+      CARGO_BUILD_BUILD_DIR: "{workspace-root}/target"
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-rust
+
+      - name: Check formatting
+        env:
+          FORMAT_ALL: ${{ inputs.format-all }}
+        run: |
+          if [[ "$FORMAT_ALL" == true ]]; then
+            cargo fmt --all -- --check
+          else
+            cargo fmt --check
+          fi
+
+      - name: Test Git hooks
+        run: bash scripts/git-hooks.test.sh
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Test
+        env:
+          TEST_TARGET: ${{ inputs.test-target }}
+        run: |
+          if [[ -n "$TEST_TARGET" ]]; then
+            cargo test --locked --test "$TEST_TARGET"
+          else
+            cargo test --locked
+          fi

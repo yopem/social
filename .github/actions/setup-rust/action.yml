@@ -1,0 +1,8 @@
+name: Set up Rust
+description: Install the pinned Rust toolchain.
+runs:
+  using: composite
+  steps:
+    - name: Install pinned Rust toolchain
+      shell: bash
+      run: rustup toolchain install --no-self-update
