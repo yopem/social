@@ -62,25 +62,34 @@ async function startServiceWorker() {
 
     let offeredUpdate: ServiceWorker | null = null
 
-    function offerUpdate() {
-      const waiting = registration.waiting
-
+    function offerUpdate(worker: ServiceWorker | null) {
       if (
-        !waiting ||
-        waiting === offeredUpdate ||
+        !worker ||
+        worker === offeredUpdate ||
         !navigator.serviceWorker.controller
       )
         return
 
-      offeredUpdate = waiting
-      setServiceWorkerUpdate(waiting)
+      offeredUpdate = worker
+      setServiceWorkerUpdate(worker)
     }
 
     function watchInstallation() {
-      registration.installing?.addEventListener("statechange", offerUpdate)
+      offerUpdate(registration.waiting)
+
+      const worker = registration.installing
+
+      if (!worker) return
+
+      const onStateChange = () => {
+        // The worker can report its new state before the registration does.
+        if (worker.state === "installed") offerUpdate(worker)
+      }
+
+      worker.addEventListener("statechange", onStateChange)
+      onStateChange()
     }
 
-    offerUpdate()
     watchInstallation()
     registration.addEventListener("updatefound", watchInstallation)
   } catch {
