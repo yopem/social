@@ -130,12 +130,6 @@ privacy settings and disclose this processing in the privacy notice.
 Select **Workspaces** on the welcome page. Create a workspace and check
 that it appears in the list.
 
-## Starter Template
-
-Shared Laravel Rust code comes from [yopem/starter](https://github.com/yopem/starter).
-Follow its consumer sync and browser smoke test instructions when you change
-shared code. Keep this app’s routes, data, and access rules local.
-
 ## Available Commands
 
 | Command | Purpose |
