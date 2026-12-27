@@ -1,5 +1,45 @@
 declare const __PWA_ENABLED__: boolean
 
+const listeners = new Set<() => void>()
+
+let pendingUpdate: ServiceWorker | null = null
+
+export function subscribeToServiceWorkerUpdate(listener: () => void) {
+  listeners.add(listener)
+
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function getServiceWorkerUpdate() {
+  return pendingUpdate
+}
+
+export function dismissServiceWorkerUpdate() {
+  setServiceWorkerUpdate(null)
+}
+
+export function applyServiceWorkerUpdate() {
+  if (!pendingUpdate) return
+
+  navigator.serviceWorker.addEventListener("controllerchange", reloadPage, {
+    once: true,
+  })
+  pendingUpdate.postMessage({ type: "SKIP_WAITING" })
+  dismissServiceWorkerUpdate()
+}
+
+function reloadPage() {
+  window.location.reload()
+}
+
+function setServiceWorkerUpdate(worker: ServiceWorker | null) {
+  pendingUpdate = worker
+
+  for (const listener of listeners) listener()
+}
+
 export function registerServiceWorker() {
   if (!__PWA_ENABLED__ || typeof window === "undefined") return
 
@@ -20,19 +60,20 @@ async function startServiceWorker() {
       scope: "/",
     })
 
+    let offeredUpdate: ServiceWorker | null = null
+
     function offerUpdate() {
       const waiting = registration.waiting
 
-      if (!waiting || !navigator.serviceWorker.controller) return
-
-      if (!window.confirm("A new version is ready. Reload now?")) return
-
-      navigator.serviceWorker.addEventListener(
-        "controllerchange",
-        () => window.location.reload(),
-        { once: true },
+      if (
+        !waiting ||
+        waiting === offeredUpdate ||
+        !navigator.serviceWorker.controller
       )
-      waiting.postMessage({ type: "SKIP_WAITING" })
+        return
+
+      offeredUpdate = waiting
+      setServiceWorkerUpdate(waiting)
     }
 
     function watchInstallation() {

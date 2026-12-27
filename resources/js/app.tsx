@@ -5,6 +5,7 @@ import "@fontsource-variable/geist-mono"
 
 import { development } from "@/lib/env"
 
+import { ServiceWorkerUpdateDialog } from "./components/service-worker-update-dialog"
 import { registerAnalytics } from "./lib/analytics"
 import { registerServiceWorker } from "./lib/register-service-worker"
 import { ThemeProvider } from "./themes/theme-provider"
@@ -14,7 +15,10 @@ registerAnalytics()
 void createInertiaApp({
   serverHead: true,
   withApp: (app) => (
-    <ThemeProvider storageKey="social-theme">{app}</ThemeProvider>
+    <ThemeProvider storageKey="social-theme">
+      {app}
+      <ServiceWorkerUpdateDialog />
+    </ThemeProvider>
   ),
   progress: {
     color: "#2563eb",
