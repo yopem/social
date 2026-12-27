@@ -15,6 +15,7 @@ pub async fn protect_response(request: Request, next: Next) -> Response {
     } else {
         "strict-origin-when-cross-origin"
     };
+    let inertia_visit = request.header("X-Inertia").is_some();
     let response = next
         .run(request)
         .await
@@ -29,7 +30,7 @@ pub async fn protect_response(request: Request, next: Next) -> Response {
     } else {
         response
     };
-    let response = if private_url {
+    let response = if private_url || inertia_visit {
         response.with_header("cache-control", "no-store")
     } else {
         response

@@ -1,26 +1,33 @@
-import { Form, Head, Link } from "@inertiajs/react"
+import { Head, Link } from "@inertiajs/react"
 import * as stylex from "@stylexjs/stylex"
 
+import type { AccountProfile } from "@/components/user-menu"
+
 import { Box } from "@/components/ui/box"
-import { Button } from "@/components/ui/button"
 import { Heading } from "@/components/ui/heading"
+import { HStack } from "@/components/ui/hstack"
 import { Text } from "@/components/ui/text"
+import { UserMenu } from "@/components/user-menu"
 import { tokens } from "@/styles/tokens.stylex"
 
 interface Props {
   account: { subject: string }
+  profile: AccountProfile
 }
 
-export function Account({ account }: Props) {
+export function Account({ account, profile }: Props) {
   return (
     <>
       <Head title="Account | Social">
         <meta name="robots" content="noindex" />
       </Head>
       <Box render={<main {...stylex.props(styles.page)} />}>
-        <Link href="/" {...stylex.props(styles.link)}>
-          Social
-        </Link>
+        <HStack>
+          <Link href="/" {...stylex.props(styles.link)}>
+            Social
+          </Link>
+          <UserMenu authEnabled identity={profile} />
+        </HStack>
         <Heading
           render={
             <h1 id="page-heading" tabIndex={-1}>
@@ -33,13 +40,6 @@ export function Account({ account }: Props) {
         </Link>
         <Text>Signed in with Accounts.</Text>
         <Text tone="muted">Account ID: {account.subject}</Text>
-        <Form action="/auth/logout" method="post" disableWhileProcessing>
-          {({ processing }) => (
-            <Button type="submit" disabled={processing} loading={processing}>
-              Sign out
-            </Button>
-          )}
-        </Form>
       </Box>
     </>
   )

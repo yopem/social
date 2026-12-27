@@ -4,7 +4,9 @@ import * as stylex from "@stylexjs/stylex"
 import { BrandLogo } from "@/components/brand-logo"
 import { Box } from "@/components/ui/box"
 import { Heading } from "@/components/ui/heading"
+import { HStack } from "@/components/ui/hstack"
 import { Text } from "@/components/ui/text"
+import { UserMenu } from "@/components/user-menu"
 import { tokens } from "@/styles/tokens.stylex"
 import { AnalyticsConsent } from "@/welcome/analytics-consent"
 import { RustArtwork } from "@/welcome/artwork"
@@ -43,7 +45,10 @@ export function Welcome({
       <Box render={<main {...stylex.props(styles.page)} />}>
         <Box render={<div {...stylex.props(styles.card)} data-welcome-card />}>
           <Box render={<section {...stylex.props(styles.intro)} />}>
-            <BrandLogo />
+            <HStack>
+              <BrandLogo />
+              <UserMenu authEnabled={signInEnabled} />
+            </HStack>
             <Heading
               render={
                 <h1

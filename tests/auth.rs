@@ -43,6 +43,7 @@ async fn sign_in_redirects_with_s256_pkce(app: Application) {
     app.get("/auth/login")
         .await
         .assert_redirect_contains("https://accounts.yopem.com/authorize?")
+        .assert_redirect_contains("scope=openid+profile+email")
         .assert_redirect_contains("code_challenge_method=S256")
         .assert_redirect_contains("redirect_uri=http%3A%2F%2Flocalhost%3A8011%2Fauth%2Fcallback")
         .assert_session_present("yopem_login");
@@ -57,14 +58,43 @@ async fn the_account_uses_verified_session_identity(app: Application) {
         .assert_header("cache-control", "no-store")
         .assert_inertia()
         .component("account")
-        .equals("account.subject", "test-subject");
+        .equals("account.subject", "test-subject")
+        .equals("profile.name", serde_json::Value::Null)
+        .equals("profile.email", serde_json::Value::Null);
+
+    let profile = serde_json::json!({ "name": "Ayu Pratama", "email": "ayu@example.com" });
+    let session = serde_json::json!({ "yopem_subject": "test-subject", "yopem_profile": profile });
+    app.get("/account")
+        .with_session(session.clone())
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_inertia()
+        .equals("profile.name", "Ayu Pratama")
+        .equals("profile.email", "ayu@example.com");
+    let welcome = app
+        .get("/")
+        .with_session(session.clone())
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_inertia();
+    welcome
+        .equals("menuSignedIn", true)
+        .missing("profile")
+        .missing("menuIdentity");
+    let menu = welcome.load_deferred_props().await;
+    menu.equals("menuIdentity.name", "Ayu Pratama")
+        .equals("menuIdentity.email", "ayu@example.com")
+        .missing("menuIdentity.subject");
 
     app.post("/auth/logout")
-        .with_session(serde_json::json!({ "yopem_subject": "test-subject" }))
+        .with_session(session)
         .await
         .assert_status(303)
         .assert_redirect_to("/signed-out")
-        .assert_session_missing("yopem_subject");
+        .assert_session_missing("yopem_subject")
+        .assert_session_missing("yopem_profile");
 }
 
 #[laravel::test(app = auth_on)]

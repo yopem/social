@@ -4,6 +4,8 @@ import { Link } from "@inertiajs/react"
 import * as stylex from "@stylexjs/stylex"
 
 import { Box } from "@/components/ui/box"
+import { HStack } from "@/components/ui/hstack"
+import { UserMenu } from "@/components/user-menu"
 import { themeMarker, tokens } from "@/styles/tokens.stylex"
 
 const styles = stylex.create({
@@ -83,7 +85,10 @@ export function StandalonePage({
             />
             Social
           </Link>
-          {actions}
+          <HStack>
+            {actions}
+            <UserMenu />
+          </HStack>
         </Box>
         <Box
           render={<main {...stylex.props(styles.panel)} />}

@@ -12,4 +12,5 @@ pub async fn show() -> Page {
             signInEnabled => laravel::config().section::<Accounts>().enabled(),
         },
     )
+    .with_header("cache-control", "no-store")
 }
