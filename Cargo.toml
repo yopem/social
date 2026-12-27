@@ -11,12 +11,12 @@ license = "AGPL-3.0-or-later"
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "0.4", features = [
+laravel-rust = { version = "0.7", features = [
   "database-postgres",
   "redis",
   "sqs",
 ] }
-laravel_core = { package = "laravel-rust-core", version = "0.4" }
+laravel_core = { package = "laravel-rust-core", version = "0.7" }
 mimalloc = "0.1"
 nid = "^5.0.0"
 openidconnect = { version = "4.0.1", features = [
