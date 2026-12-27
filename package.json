@@ -17,8 +17,8 @@
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@daypicker/react": "^10.0.3",
-    "@fontsource-variable/geist": "^5.3.1",
-    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
     "@inertiajs/react": "^3.12.0",
     "@inertiajs/vite": "^3.12.0",
     "@stylexjs/stylex": "^0.19.2",
