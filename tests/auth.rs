@@ -64,21 +64,31 @@ async fn the_account_uses_verified_session_identity(app: Application) {
 
     let profile = serde_json::json!({ "name": "Ayu Pratama", "email": "ayu@example.com" });
     let session = serde_json::json!({ "yopem_subject": "test-subject", "yopem_profile": profile });
-    app.get("/account")
-        .with_session(session.clone())
-        .await
+    let account = app.get("/account").with_session(session.clone()).await;
+    account
         .assert_ok()
         .assert_header("cache-control", "no-store")
         .assert_inertia()
         .equals("profile.name", "Ayu Pratama")
         .equals("profile.email", "ayu@example.com");
-    let welcome = app
-        .get("/")
+    let response = app.get("/").with_session(session.clone()).await;
+    response
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_dont_see("Ayu Pratama")
+        .assert_dont_see("ayu@example.com")
+        .assert_dont_see("test-subject");
+    let version = response.assert_inertia().page().version.clone();
+    app.get("/")
+        .header("X-Inertia", "true")
+        .header("X-Inertia-Version", &version)
         .with_session(session.clone())
         .await
         .assert_ok()
-        .assert_header("cache-control", "no-store")
-        .assert_inertia();
+        .assert_dont_see("Ayu Pratama")
+        .assert_dont_see("ayu@example.com")
+        .assert_dont_see("test-subject");
+    let welcome = response.assert_inertia();
     welcome
         .equals("menuSignedIn", true)
         .missing("profile")
@@ -88,13 +98,26 @@ async fn the_account_uses_verified_session_identity(app: Application) {
         .equals("menuIdentity.email", "ayu@example.com")
         .missing("menuIdentity.subject");
 
-    app.post("/auth/logout")
-        .with_session(session)
-        .await
+    let logout = app.post("/auth/logout").with_cookies_from(&account).await;
+    logout
         .assert_status(303)
         .assert_redirect_to("/signed-out")
         .assert_session_missing("yopem_subject")
         .assert_session_missing("yopem_profile");
+    app.get("/")
+        .with_cookies_from(&account)
+        .await
+        .assert_ok()
+        .assert_dont_see("Ayu Pratama")
+        .assert_dont_see("ayu@example.com")
+        .assert_dont_see("test-subject")
+        .assert_inertia()
+        .equals("menuSignedIn", false)
+        .missing("menuIdentity");
+    app.get("/account")
+        .with_cookies_from(&account)
+        .await
+        .assert_redirect_to("/auth/login");
 }
 
 #[laravel::test(app = auth_on)]
