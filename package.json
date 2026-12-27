@@ -33,6 +33,7 @@
     "vite": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@babel/core": "^8.1.9",
     "@rolldown/plugin-babel": "^0.3.2",
     "@stylexjs/babel-plugin": "^0.19.2",
@@ -47,6 +48,7 @@
     "laravel-vite-plugin": "^3.2.2",
     "lefthook": "^2.3.3",
     "nodemon": "^3.1.14",
+    "playwright": "^1.66.1",
     "react-doctor": "^0.9.23",
     "vite-plugin-pwa": "^2.0.0",
     "vite-plus": "catalog:"

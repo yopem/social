@@ -103,9 +103,61 @@ jobs:
   docker:
     name: Docker
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - name: Test entrypoint
         run: bash tests/docker-entrypoint.sh
       - name: Build production image
         run: docker build --target production -t app:ci .
+
+      - uses: voidzero-dev/setup-vp@v1.9.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+
+      - name: Install browser test dependencies
+        run: |
+          vp install --frozen-lockfile
+          pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Check guest page and menu accessibility
+        timeout-minutes: 3
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+          APP_URL: http://127.0.0.1:8000
+          AUTH_MODE: "off"
+          SESSION_DRIVER: memory
+          CACHE_STORE: memory
+          INERTIA_SSR: "true"
+          PUBLIC_ANALYTICS_ENABLED: "false"
+        run: |
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          app=(--network host -e APP_KEY -e APP_URL -e AUTH_MODE
+            -e SESSION_DRIVER -e CACHE_STORE -e INERTIA_SSR
+            -e PUBLIC_ANALYTICS_ENABLED -e DATABASE_URL)
+          docker run --rm "${app[@]}" app:ci migrate --force
+          docker run -d --name accessibility "${app[@]}" app:ci \
+            serve --host 127.0.0.1 --port 8000
+          trap 'docker logs accessibility; docker rm -f accessibility' EXIT
+          timeout 30 bash -c 'until (echo > /dev/tcp/127.0.0.1/8000) 2>/dev/null; do sleep 1; done'
+          node tests/accessibility.ts "$APP_URL" "$RUNNER_TEMP/accessibility.zip"
+
+      - name: Save accessibility trace on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: accessibility-trace
+          path: ${{ runner.temp }}/accessibility.zip
+          if-no-files-found: ignore
