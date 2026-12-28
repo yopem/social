@@ -5,7 +5,8 @@ use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use openidconnect::core::{
-    CoreAuthenticationFlow, CoreClient, CoreJsonWebKeySet, CoreJwsSigningAlgorithm, CoreProviderMetadata,
+    CoreAuthPrompt, CoreAuthenticationFlow, CoreClient, CoreJsonWebKeySet, CoreJwsSigningAlgorithm,
+    CoreProviderMetadata,
 };
 use openidconnect::{
     AsyncHttpClient, AuthUrl, AuthorizationCode, CsrfToken, HttpRequest, HttpResponse, IssuerUrl, Nonce,
@@ -38,6 +39,7 @@ pub struct VerifiedAccount {
 #[derive(Deserialize, Serialize)]
 pub struct PendingLogin {
     pub state: String,
+    pub automatic_return: Option<String>,
     nonce: String,
     verifier: String,
     expires_at: u64,
@@ -49,13 +51,16 @@ impl PendingLogin {
     }
 }
 
-pub fn start(credentials: Credentials) -> laravel::Result<(reqwest::Url, PendingLogin)> {
+pub fn start(
+    credentials: Credentials,
+    automatic_return: Option<String>,
+) -> laravel::Result<(reqwest::Url, PendingLogin)> {
     let issuer = IssuerUrl::new(ISSUER.to_owned()).map_err(|_| laravel::abort(503))?;
     let client = CoreClient::new(credentials.client_id, issuer, CoreJsonWebKeySet::new(Vec::new()))
         .set_auth_uri(AuthUrl::new(AUTHORIZE.to_owned()).map_err(|_| laravel::abort(503))?)
         .set_redirect_uri(credentials.redirect_uri);
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (url, state, nonce) = client
+    let request = client
         .authorize_url(
             CoreAuthenticationFlow::AuthorizationCode,
             CsrfToken::new_random,
@@ -63,13 +68,19 @@ pub fn start(credentials: Credentials) -> laravel::Result<(reqwest::Url, Pending
         )
         .add_scope(Scope::new("profile".to_owned()))
         .add_scope(Scope::new("email".to_owned()))
-        .set_pkce_challenge(challenge)
-        .url();
+        .set_pkce_challenge(challenge);
+    let (url, state, nonce) = if automatic_return.is_some() {
+        request.add_prompt(CoreAuthPrompt::None)
+    } else {
+        request
+    }
+    .url();
 
     Ok((
         url,
         PendingLogin {
             state: state.into_secret(),
+            automatic_return,
             nonce: nonce.secret().clone(),
             verifier: verifier.into_secret(),
             expires_at: timestamp().saturating_add(LOGIN_LIFETIME.as_secs()),

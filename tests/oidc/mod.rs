@@ -43,7 +43,11 @@ fn application() -> Application {
 async fn local_oidc_login(app: Application) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     SERVER.set(listener.local_addr().unwrap()).unwrap();
-    let start = app.get("/auth/login").await;
+    let start = app
+        .get("/?source=automatic")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .await;
     let params = authorization(&start);
     let callback = format!("/auth/callback?code=valid&state={}", params["state"]);
     let token_request = reqwest::Client::new()
@@ -62,7 +66,7 @@ async fn local_oidc_login(app: Application) {
     });
     let signed_in = app.get(&callback).with_cookies_from(&start).await;
     signed_in
-        .assert_redirect_to("/account")
+        .assert_redirect_to("/?source=automatic")
         .assert_session_missing("yopem_login")
         .assert_session_has("yopem_subject", "verified-subject")
         .assert_session_has("yopem_profile.email", "verified@example.test");
@@ -100,7 +104,7 @@ fn authorization(response: &TestResponse) -> HashMap<String, String> {
     assert_eq!(params["redirect_uri"], CALLBACK);
     assert_eq!(params["scope"], "openid profile email");
     assert_eq!(params["code_challenge_method"], "S256");
-    assert!(!params.contains_key("prompt"));
+    assert_eq!(params["prompt"], "none");
     assert_ne!(params["state"], params["nonce"]);
     params
 }

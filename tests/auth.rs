@@ -39,6 +39,127 @@ async fn enabled_auth_shows_sign_in_and_redirects_guests(app: Application) {
 }
 
 #[laravel::test(app = auth_on)]
+async fn automatic_accounts_check_returns_once_then_retries(app: Application) {
+    let start = app
+        .get("/?source=test")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "empty")
+        .await;
+    start
+        .assert_status(303)
+        .assert_redirect_contains("prompt=none")
+        .assert_session_has("yopem_login.automatic_return", "/?source=test");
+    let url = openidconnect::url::Url::parse(start.headers()["location"].to_str().unwrap()).unwrap();
+    let state = url
+        .query_pairs()
+        .find(|(key, _)| key == "state")
+        .unwrap()
+        .1
+        .into_owned();
+    let callback = app
+        .get(format!("/auth/callback?error=login_required&state={state}"))
+        .with_cookies_from(&start)
+        .await;
+    callback
+        .assert_status(303)
+        .assert_redirect_to("/?source=test")
+        .assert_session_missing("yopem_login");
+    let guest = app
+        .get("/?source=test")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .with_cookies_from(&callback)
+        .await;
+    guest.assert_ok().assert_session_missing("yopem_guest_return");
+    app.get("/?source=test")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .with_cookies_from(&guest)
+        .await
+        .assert_status(303)
+        .assert_redirect_contains("prompt=none");
+}
+
+#[laravel::test(app = auth_on)]
+async fn automatic_check_ignores_background_signed_in_and_signed_out_requests(app: Application) {
+    let version = app.get("/").await.assert_inertia().page().version.clone();
+    app.get("/")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .header("X-Inertia", "true")
+        .header("X-Inertia-Version", &version)
+        .await
+        .assert_ok()
+        .assert_session_missing("yopem_login");
+    for (name, value) in [("purpose", "prefetch"), ("sec-purpose", "prefetch")] {
+        app.get("/")
+            .header("sec-fetch-mode", "navigate")
+            .header("sec-fetch-dest", "document")
+            .header(name, value)
+            .await
+            .assert_ok()
+            .assert_session_missing("yopem_login");
+    }
+    app.get("/").await.assert_ok().assert_session_missing("yopem_login");
+    app.get("/")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .with_session(json!({"yopem_subject": "user"}))
+        .await
+        .assert_ok()
+        .assert_session_missing("yopem_login");
+    let logout = app
+        .post("/auth/logout")
+        .with_session(json!({"yopem_subject": "user"}))
+        .await;
+    logout.assert_session_has("yopem_signed_out", true);
+    let guest = app
+        .get("/")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .with_cookies_from(&logout)
+        .await;
+    guest.assert_ok().assert_session_missing("yopem_login");
+    app.get("/auth/login")
+        .with_cookies_from(&guest)
+        .await
+        .assert_redirect_contains("https://accounts.yopem.com/authorize?")
+        .assert_session_missing("yopem_signed_out");
+    app.get("/preview/not-a-token")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .await
+        .assert_not_found()
+        .assert_session_missing("yopem_login");
+}
+
+#[laravel::test(app = auth_off)]
+async fn disabled_auth_does_not_start_automatic_check(app: Application) {
+    app.get("/")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-dest", "document")
+        .await
+        .assert_ok()
+        .assert_session_missing("yopem_login");
+}
+
+#[laravel::test(app = auth_on)]
+async fn automatic_callback_requires_matching_state_and_only_falls_back_for_interaction(app: Application) {
+    let pending = json!({"yopem_login": {"state": "automatic-state", "nonce": "nonce",
+        "verifier": "verifier", "expires_at": u64::MAX, "automatic_return": "/?source=test"}});
+    app.get("/auth/callback?error=login_required&state=wrong")
+        .with_session(pending.clone())
+        .await
+        .assert_status(400)
+        .assert_session_present("yopem_login");
+    app.get("/auth/callback?error=access_denied&state=automatic-state")
+        .with_session(pending)
+        .await
+        .assert_status(403)
+        .assert_session_missing("yopem_guest_return");
+}
+
+#[laravel::test(app = auth_on)]
 async fn sign_in_redirects_with_s256_pkce(app: Application) {
     app.get("/auth/login")
         .await

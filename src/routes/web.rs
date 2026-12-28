@@ -10,6 +10,7 @@ use crate::http::middleware::{require_account, workspace_access};
 pub fn routes(route: &mut Router) {
     route
         .get("/", welcome::show)
+        .middleware(session::check_accounts)
         .middleware(Throttle::per_minute(60).bucket("welcome"));
     route
         .post("/analytics/events", analytics::store)
