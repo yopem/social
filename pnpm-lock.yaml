@@ -217,21 +217,9 @@ importers:
       '@inertiajs/react':
         specifier: ^3.12.0
         version: 3.12.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@inertiajs/vite':
-        specifier: ^3.12.0
-        version: 3.12.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))
       '@stylexjs/stylex':
         specifier: ^0.19.2
         version: 0.19.2
-      '@types/react':
-        specifier: ^19.3.4
-        version: 19.3.4
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.4)
-      '@vitejs/plugin-react':
-        specifier: ^6.4.0
-        version: 6.4.0(@rolldown/plugin-babel@0.3.2(@babel/core@8.1.9)(@babel/runtime@8.1.8)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))(rolldown@1.5.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))(babel-plugin-react-compiler@1.0.0)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -247,9 +235,6 @@ importers:
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1)'
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.1
@@ -257,6 +242,9 @@ importers:
       '@babel/core':
         specifier: ^8.1.9
         version: 8.1.9
+      '@inertiajs/vite':
+        specifier: ^3.12.0
+        version: 3.12.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))
       '@rolldown/plugin-babel':
         specifier: ^0.3.2
         version: 0.3.2(@babel/core@8.1.9)(@babel/runtime@8.1.8)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))(rolldown@1.5.0)
@@ -269,6 +257,15 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      '@vitejs/plugin-react':
+        specifier: ^6.4.0
+        version: 6.4.0(@rolldown/plugin-babel@0.3.2(@babel/core@8.1.9)(@babel/runtime@8.1.8)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))(rolldown@1.5.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))(babel-plugin-react-compiler@1.0.0)
       '@yopem-ui/oxlint-plugin':
         specifier: ^0.3.0
         version: 0.3.0(oxlint@1.99.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.66.1)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1)))
@@ -302,6 +299,9 @@ importers:
       react-doctor:
         specifier: ^0.9.23
         version: 0.9.23(@opentelemetry/core@2.12.1(@opentelemetry/api@1.9.1))(eslint@10.17.0(jiti@2.7.0)(supports-color@5.5.0))(oxlint-tsgolint@7.0.2009)(react@19.3.1)(supports-color@5.5.0)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.66.1)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1)'
       vite-plugin-pwa:
         specifier: ^2.0.0
         version: 2.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(typescript@7.1.2)(yaml@2.9.1))(supports-color@5.5.0)(workbox-build@7.4.1(supports-color@5.5.0))(workbox-window@7.4.1)
