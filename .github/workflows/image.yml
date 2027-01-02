@@ -14,6 +14,6 @@ permissions:
 
 jobs:
   image:
-    uses: yopem/starter/.github/workflows/image-reusable.yml@54b9068d8fbefabad08c8930f8ef2c74e2234d47
+    uses: yopem/starter/.github/workflows/image-reusable.yml@9a0f424d4b7feeae75a43cd692f6cbbf1145b02a
     with:
       publish: ${{ inputs.publish }}
