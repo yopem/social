@@ -27,7 +27,8 @@ stop() {
 }
 
 trap 'stop; exit 0' TERM INT
-status=0
+# An unexpected exit of either server must trigger on-failure restarts.
+status=1
 wait -n "$app_pid" "$ssr_pid" || status=$?
 stop
 exit "$status"

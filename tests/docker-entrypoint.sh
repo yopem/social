@@ -12,7 +12,9 @@ printf '%s\n' '#!/bin/bash' 'printf "%s\n" "social $*" >> "$COMMAND_LOG"' > "$tm
 printf '%s\n' '#!/bin/bash' 'exec sleep 60' > "$tmp/node"
 chmod +x "$tmp/social" "$tmp/node"
 
-bash "$root/docker-entrypoint.sh" serve --port 8000
+status=0
+bash "$root/docker-entrypoint.sh" serve --port 8000 || status=$?
+[[ $status == 1 ]]
 [[ $(<"$COMMAND_LOG") == 'social serve --port 8000' ]]
 
 bash "$root/docker-entrypoint.sh" migrate --force
