@@ -44,6 +44,7 @@ if (typeof stylexPostcss?.postcssPlugin !== "string")
   throw new Error("Invalid StyleX PostCSS plugin")
 
 const config = defineConfig({
+  ssr: { noExternal: ["lucide-react"] },
   lint: {
     ...baseLint,
     plugins: [...baseLint.plugins, ...reactLint.plugins],
