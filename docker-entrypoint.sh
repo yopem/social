@@ -21,8 +21,8 @@ app_pid=$!
 
 stop() {
     kill "$app_pid" 2>/dev/null || true
-    wait "$app_pid" 2>/dev/null || true
     kill "$ssr_pid" 2>/dev/null || true
+    wait "$app_pid" 2>/dev/null || true
     wait "$ssr_pid" 2>/dev/null || true
 }
 
