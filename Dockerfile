@@ -3,7 +3,9 @@ FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS frontend
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack enable && pnpm install --frozen-lockfile
-COPY . .
+COPY vite.config.ts tsconfig.json ./
+COPY resources ./resources
+COPY public ./public
 ARG PUBLIC_ANALYTICS_ENABLED
 ARG PUBLIC_ANALYTICS_PRIVACY_URL
 ARG PUBLIC_UMAMI_SCRIPT_URL
