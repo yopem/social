@@ -1,0 +1,19 @@
+name: Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested image to GHCR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    uses: yopem/starter/.github/workflows/image-reusable.yml@54b9068d8fbefabad08c8930f8ef2c74e2234d47
+    with:
+      publish: ${{ inputs.publish }}
